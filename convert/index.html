@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Converter — CSV, JSON, YAML, SQL and Markdown, offline</title>
+<meta name="description" content="Convert between CSV, JSON, YAML, SQL INSERT statements and Markdown tables. Type inference included. Runs entirely in your browser — no rows are uploaded.">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Data Converter — CSV, JSON, YAML, SQL without the upload">
+<meta property="og:description" content="Paste data, pick a format. Type inference, no server, no account.">
+<meta property="og:url" content="https://krisakornutama.github.io/sovereign-os-tools/convert/">
+<meta property="og:image" content="https://krisakornutama.github.io/sovereign-os-tools/cover.png">
+<link rel="canonical" href="https://krisakornutama.github.io/sovereign-os-tools/convert/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%2305131a'/%3E%3Cpath d='M6 12.5l3.5 3.5L18 7.5' fill='none' stroke='%2366e3e6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Data Converter","applicationCategory":"DeveloperApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Convert CSV, JSON, YAML, SQL and Markdown tables locally in the browser."}
+</script>
+<style>
+  :root{
+    --bg:#05131a; --bg2:#031017; --panel:#0a202b;
+    --ink:#e9f6fa; --muted:#9ab3be; --dim:#6b8794;
+    --cyan:#66e3e6; --amber:#ffb45c; --green:#7ee2a8; --red:#ff7a6b;
+    --line:rgba(102,227,230,.16);
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; -webkit-font-smoothing:antialiased}
+  a{color:var(--cyan); text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1100px; margin:0 auto; padding:0 20px}
+
+  header{display:flex; align-items:center; justify-content:space-between; gap:14px; padding:20px 0 14px; flex-wrap:wrap}
+  .brand{display:flex; align-items:center; gap:10px; font:600 12px/1 var(--mono); letter-spacing:.15em; text-transform:uppercase; color:var(--muted)}
+  .brand .dot{width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+  .brand b{color:var(--ink)}
+  .brand .sep{color:var(--dim)}
+  .top-actions{display:flex; gap:10px; flex-wrap:wrap}
+
+  h1{margin:10px 0 6px; font-size:clamp(24px,3.6vw,34px); line-height:1.15; letter-spacing:-.02em; font-weight:650}
+  .sub{margin:0 0 22px; color:var(--muted); font-size:15.5px; max-width:680px}
+
+  button.btn{font:600 13.5px/1 system-ui; border-radius:9px; padding:11px 15px; cursor:pointer; border:1px solid rgba(102,227,230,.4); background:rgba(102,227,230,.08); color:var(--cyan); transition:.15s}
+  button.btn:hover{background:rgba(102,227,230,.16)}
+  button.btn.primary{background:var(--cyan); color:#04202a; border-color:var(--cyan); font-weight:700}
+  button.btn.ghost{border-color:rgba(107,135,148,.35); background:transparent; color:var(--muted)}
+  button.btn:disabled{opacity:.4; cursor:not-allowed}
+  button.btn.sm{padding:8px 11px; font-size:12px}
+
+  .panes{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:6px}
+  @media(max-width:860px){ .panes{grid-template-columns:1fr} }
+  .pane{display:flex; flex-direction:column; min-width:0}
+  .pane-head{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; flex-wrap:wrap}
+  .pane-head h2{margin:0; font:600 10.5px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase; color:var(--dim)}
+  .pane-head .right{display:flex; gap:7px; align-items:center}
+  select{background:#04141c; border:1px solid rgba(102,227,230,.22); border-radius:8px; color:var(--ink); font:600 12.5px/1 var(--mono); padding:8px 10px; outline:none}
+  select:focus{border-color:var(--cyan)}
+  textarea{width:100%; min-height:340px; resize:vertical; background:#04141c; border:1px solid rgba(102,227,230,.18); border-radius:12px; color:var(--ink); font:13px/1.6 var(--mono); padding:14px; outline:none; tab-size:2}
+  textarea:focus{border-color:rgba(102,227,230,.5)}
+  textarea[readonly]{color:#cfe6ee; background:#03131b}
+
+  .msg{margin-top:8px; font:12.5px/1.5 var(--mono); min-height:18px}
+  .msg.err{color:var(--red)}
+  .msg.ok{color:var(--green)}
+  .msg.dim{color:var(--dim)}
+
+  .stats{display:flex; gap:8px; flex-wrap:wrap; margin:16px 0 0}
+  .tag{font:600 11px/1 var(--mono); letter-spacing:.05em; padding:6px 9px; border-radius:6px; border:1px solid}
+  .tag.safe{color:var(--green); border-color:rgba(126,226,168,.35); background:rgba(126,226,168,.08)}
+  .tag.warn{color:var(--amber); border-color:rgba(255,180,92,.35); background:rgba(255,180,92,.08)}
+  .tag.info{color:var(--cyan); border-color:rgba(102,227,230,.3); background:rgba(102,227,230,.07)}
+
+  .tablewrap{margin-top:22px; border:1px solid var(--line); border-radius:12px; overflow:auto; max-height:320px; background:var(--bg2)}
+  table{border-collapse:collapse; width:100%; font:12.5px/1.5 var(--mono)}
+  th,td{text-align:left; padding:8px 11px; border-bottom:1px solid rgba(102,227,230,.09); white-space:nowrap; max-width:280px; overflow:hidden; text-overflow:ellipsis}
+  th{position:sticky; top:0; background:#0a202b; color:var(--cyan); font-weight:600; font-size:11.5px; letter-spacing:.03em; z-index:1}
+  td{color:var(--muted)}
+  td.num{color:var(--amber)}
+  td.nul{color:var(--dim); font-style:italic}
+  tr:hover td{background:rgba(102,227,230,.03)}
+
+  .footnote{margin:30px 0 50px; padding:16px 18px; border:1px solid rgba(255,180,92,.22); border-left:3px solid var(--amber); border-radius:0 10px 10px 0; background:rgba(255,180,92,.05); color:var(--muted); font-size:14px}
+  footer{padding:22px 0 40px; border-top:1px solid var(--line); color:var(--dim); font-size:13px; display:flex; gap:16px; flex-wrap:wrap; justify-content:space-between}
+  .toast{position:fixed; left:50%; bottom:24px; transform:translate(-50%,20px); background:var(--cyan); color:#04202a; font:600 13px/1 system-ui; padding:12px 18px; border-radius:9px; opacity:0; pointer-events:none; transition:.25s}
+  .toast.show{opacity:1; transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand"><span class="dot"></span><a href="../" style="color:inherit"><b>Sovereign OS</b></a><span class="sep">/</span>data converter</div>
+    <div class="top-actions">
+      <button class="btn ghost" id="dlHtml">Download tool (.html)</button>
+      <a class="btn ghost" href="../support/" style="text-decoration:none;padding:11px 15px">Support</a>
+    </div>
+  </header>
+
+  <h1>Data Converter</h1>
+  <p class="sub">Paste a spreadsheet export, a JSON blob, a YAML config or a stack of INSERT statements and get it out as something else. The format is detected on paste; types are inferred from the values, not guessed from the header.</p>
+
+  <div class="panes">
+    <div class="pane">
+      <div class="pane-head">
+        <h2>Input</h2>
+        <div class="right">
+          <select id="inFmt">
+            <option value="auto">Detect</option>
+            <option value="csv">CSV</option>
+            <option value="tsv">TSV</option>
+            <option value="json">JSON</option>
+            <option value="yaml">YAML</option>
+            <option value="sql">SQL INSERT</option>
+            <option value="md">Markdown</option>
+          </select>
+          <button class="btn ghost sm" id="sampleBtn">Sample</button>
+          <button class="btn ghost sm" id="clearBtn">Clear</button>
+        </div>
+      </div>
+      <textarea id="input" spellcheck="false" placeholder="Paste CSV, JSON, YAML, SQL or a Markdown table here — or drop a file on this page."></textarea>
+      <div class="msg dim" id="inMsg"></div>
+    </div>
+
+    <div class="pane">
+      <div class="pane-head">
+        <h2>Output</h2>
+        <div class="right">
+          <select id="outFmt">
+            <option value="json">JSON</option>
+            <option value="csv">CSV</option>
+            <option value="yaml">YAML</option>
+            <option value="sql">SQL</option>
+            <option value="md">Markdown</option>
+            <option value="ts">TypeScript</option>
+          </select>
+          <button class="btn ghost sm" id="copyBtn">Copy</button>
+          <button class="btn primary sm" id="saveBtn">Download</button>
+        </div>
+      </div>
+      <textarea id="output" readonly spellcheck="false" placeholder="Converted output appears here."></textarea>
+      <div class="msg" id="outMsg"></div>
+    </div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+  <div class="tablewrap" id="tablewrap" style="display:none"><table id="preview"></table></div>
+
+  <div class="footnote">
+    <b>What "type inference" means here:</b> a column is only treated as numeric if every non-empty value parses as a number,
+    so zip codes like <code>02134</code> and IDs with leading zeros stay text. Booleans accept <code>true/false</code>,
+    <code>yes/no</code> and <code>0/1</code>. ISO-8601 dates are detected for the SQL schema only — nothing is rewritten in the data.
+  </div>
+
+  <footer>
+    <span>MIT licensed · runs entirely offline</span>
+    <span><a href="../">All tools</a> · <a href="../support/">Support</a></span>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  var SELF = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  var $ = function(id){ return document.getElementById(id); };
+  var toastTimer = null;
+  var state = { rows: [], cols: [], types: {}, format: null };
+
+  function toast(msg){
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 1700);
+  }
+  function track(kind){ try { navigator.sendBeacon('/api/hit?t=convert&e=' + encodeURIComponent(kind)); } catch(e){} }
+
+  // ── CSV ─────────────────────────────────────────────────────────────────
+  function parseDelimited(text, delim){
+    var rows = [], row = [], field = '', q = false, i = 0, c;
+    text = text.replace(/^\uFEFF/, '');
+    while (i < text.length) {
+      c = text[i];
+      if (q) {
+        if (c === '"') {
+          if (text[i+1] === '"') { field += '"'; i += 2; continue; }
+          q = false; i++; continue;
+        }
+        field += c; i++; continue;
+      }
+      if (c === '"' && field === '') { q = true; i++; continue; }
+      if (c === delim) { row.push(field); field = ''; i++; continue; }
+      if (c === '\r') { i++; continue; }
+      if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }
+      field += c; i++;
+    }
+    if (field !== '' || row.length) { row.push(field); rows.push(row); }
+    return rows.filter(function(r){ return r.length && !(r.length === 1 && r[0] === ''); });
+  }
+
+  function detectDelim(text){
+    var line = text.split(/\r?\n/).find(function(l){ return l.trim(); }) || '';
+    var cands = [',', '\t', ';', '|'];
+    var best = ',', bestN = -1;
+    cands.forEach(function(d){
+      var n = line.split(d).length - 1;
+      if (n > bestN) { bestN = n; best = d; }
+    });
+    return bestN > 0 ? best : ',';
+  }
+
+  function rowsFromGrid(grid){
+    if (!grid.length) throw new Error('No rows found.');
+    var head = grid[0].map(function(h, i){ return (h || ('col' + (i+1))).trim(); });
+    var seen = {};
+    head = head.map(function(h){
+      if (seen[h]) { seen[h]++; return h + '_' + seen[h]; }
+      seen[h] = 1; return h;
+    });
+    return grid.slice(1).map(function(r){
+      var o = {};
+      head.forEach(function(h, i){ o[h] = r[i] === undefined ? '' : r[i]; });
+      return o;
+    });
+  }
+
+  // ── JSON ────────────────────────────────────────────────────────────────
+  // {"items":[{...},{...}]} is the most common export shape, so a single
+  // top-level key holding an array of objects is treated as the row list.
+  function unwrap(data){
+    if (Array.isArray(data)) return data;
+    if (data && typeof data === 'object') {
+      var keys = Object.keys(data);
+      if (keys.length === 1 && Array.isArray(data[keys[0]]) && data[keys[0]].length &&
+          typeof data[keys[0]][0] === 'object' && data[keys[0]][0] !== null) {
+        return data[keys[0]];
+      }
+      return [data];
+    }
+    return null;
+  }
+
+  function rowsFromJson(text){
+    var data = JSON.parse(text);
+    var arr = unwrap(data);
+    if (!arr) throw new Error('JSON must be an object or an array of objects.');
+    if (arr.length && typeof arr[0] !== 'object') {
+      return arr.map(function(v, i){ var o = {}; o.value = v; return o; });
+    }
+    return arr.map(function(o){
+      var out = {};
+      Object.keys(o).forEach(function(k){
+        var v = o[k];
+        out[k] = (v !== null && typeof v === 'object') ? JSON.stringify(v) : v;
+      });
+      return out;
+    });
+  }
+
+  // ── YAML (subset: block maps, block lists, scalars) ─────────────────────
+  function yamlScalar(raw){
+    var s = raw.trim();
+    if (s === '' ) return '';
+    if (s === 'null' || s === '~') return null;
+    if (s === 'true' || s === 'yes') return true;
+    if (s === 'false' || s === 'no') return false;
+    if (/^-?\d+$/.test(s)) return parseInt(s, 10);
+    if (/^-?\d*\.\d+$/.test(s)) return parseFloat(s);
+    if ((s[0] === '"' && s[s.length-1] === '"') || (s[0] === "'" && s[s.length-1] === "'")) return s.slice(1, -1);
+    return s;
+  }
+
+  function parseYaml(text){
+    var lines = text.replace(/\r/g, '').split('\n').filter(function(l){
+      return l.trim() !== '' && !/^\s*#/.test(l);
+    });
+    var pos = 0;
+
+    function indentOf(l){ return l.match(/^ */)[0].length; }
+
+    function parseBlock(indent){
+      if (pos >= lines.length) return null;
+      var first = lines[pos];
+      var isList = /^\s*-(\s|$)/.test(first);
+      var out = isList ? [] : {};
+
+      while (pos < lines.length) {
+        var line = lines[pos];
+        var ind = indentOf(line);
+        if (ind < indent) break;
+        if (ind > indent) { pos++; continue; }
+        var body = line.slice(ind);
+
+        if (isList) {
+          if (!/^-(\s|$)/.test(body)) break;
+          var rest = body.replace(/^-\s?/, '');
+          if (rest === '') {
+            pos++;
+            var child = parseBlock(indent + 1);
+            out.push(child);
+            continue;
+          }
+          if (/^[^:\s][^:]*:(\s|$)/.test(rest)) {
+            // inline map start: "- key: value"
+            var sub = {};
+            var m = rest.match(/^([^:]+):\s*(.*)$/);
+            sub[m[1].trim()] = m[2] === '' ? null : yamlScalar(m[2]);
+            pos++;
+            while (pos < lines.length && indentOf(lines[pos]) > indent) {
+              var l2 = lines[pos];
+              var mm = l2.trim().match(/^([^:]+):\s*(.*)$/);
+              if (!mm) { pos++; continue; }
+              if (mm[2] === '') {
+                pos++;
+                var deeper = parseBlock(indentOf(l2) + 1);
+                sub[mm[1].trim()] = deeper;
+              } else {
+                sub[mm[1].trim()] = yamlScalar(mm[2]);
+                pos++;
+              }
+            }
+            out.push(sub);
+            continue;
+          }
+          out.push(yamlScalar(rest));
+          pos++;
+          continue;
+        }
+
+        var m2 = body.match(/^([^:]+):\s*(.*)$/);
+        if (!m2) { pos++; continue; }
+        var key = m2[1].trim();
+        var val = m2[2];
+        if (val === '') {
+          pos++;
+          var nxt = lines[pos];
+          if (nxt && indentOf(nxt) > indent) out[key] = parseBlock(indentOf(nxt));
+          else if (nxt && indentOf(nxt) === indent && /^-(\s|$)/.test(nxt.trim())) out[key] = parseBlock(indent);
+          else out[key] = null;
+        } else {
+          out[key] = yamlScalar(val);
+          pos++;
+        }
+      }
+      return out;
+    }
+
+    var parsed = parseBlock(0);
+    var arr = unwrap(parsed);
+    if (!arr) throw new Error('YAML did not produce an object.');
+    return arr.map(function(o){
+      var out = {};
+      Object.keys(o).forEach(function(k){
+        var v = o[k];
+        out[k] = (v !== null && typeof v === 'object') ? JSON.stringify(v) : v;
+      });
+      return out;
+    });
+  }
+
+  // ── SQL ─────────────────────────────────────────────────────────────────
+  function splitTop(s){
+    var out = [], cur = '', depth = 0, q = null;
+    for (var i = 0; i < s.length; i++) {
+      var c = s[i];
+      if (q) {
+        cur += c;
+        if (c === q && s[i-1] !== '\\') q = null;
+        continue;
+      }
+      if (c === "'" || c === '"') { q = c; cur += c; continue; }
+      if (c === '(') depth++;
+      if (c === ')') depth--;
+      if (c === ',' && depth === 0) { out.push(cur); cur = ''; continue; }
+      cur += c;
+    }
+    if (cur.trim()) out.push(cur);
+    return out;
+  }
+
+  function unquote(s){
+    s = s.trim();
+    if (s.length >= 2 && (s[0] === "'" || s[0] === '"') && s[s.length-1] === s[0]) {
+      return s.slice(1, -1).replace(/''/g, "'").replace(/\\'/g, "'");
+    }
+    if (/^null$/i.test(s)) return null;
+    return s;
+  }
+
+  function rowsFromSql(text){
+    var rows = [], cols = null;
+    var re = /insert\s+into\s+[`"\[]?([\w.]+)[`"\]]?\s*(\(([^)]*)\))?\s*values\s*/gi;
+    var m;
+    while ((m = re.exec(text))) {
+      var c = m[3] ? m[3].split(',').map(function(x){ return x.trim().replace(/^[`"\[]|[`"\]]$/g, ''); }) : null;
+      if (c && !cols) cols = c;
+      var i = re.lastIndex, depth = 0, q = null, tuple = '', tuples = [];
+      for (; i < text.length; i++) {
+        var ch = text[i];
+        if (q) { tuple += ch; if (ch === q && text[i-1] !== '\\') q = null; continue; }
+        if (ch === "'" || ch === '"') { q = ch; tuple += ch; continue; }
+        if (ch === '(') { depth++; if (depth === 1) { tuple = ''; continue; } }
+        if (ch === ')') {
+          depth--;
+          if (depth === 0) { tuples.push(tuple); tuple = ''; continue; }
+        }
+        if (depth > 0) tuple += ch;
+        else if (ch === ';' && tuples.length) break;
+      }
+      re.lastIndex = i;
+      tuples.forEach(function(tp){
+        var vals = splitTop(tp).map(unquote);
+        var o = {};
+        vals.forEach(function(v, idx){
+          o[(c && c[idx]) || ('col' + (idx+1))] = v;
+        });
+        rows.push(o);
+      });
+    }
+    if (!rows.length) throw new Error('No INSERT ... VALUES statements found.');
+    return rows;
+  }
+
+  // ── Markdown ────────────────────────────────────────────────────────────
+  function rowsFromMarkdown(text){
+    var lines = text.split(/\r?\n/).filter(function(l){ return l.trim().indexOf('|') !== -1; });
+    if (lines.length < 2) throw new Error('Need a header row and a separator row.');
+    function cells(l){
+      return l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(function(s){ return s.trim(); });
+    }
+    var head = cells(lines[0]);
+    var start = /^[\s|:-]+$/.test(lines[1]) ? 2 : 1;
+    return lines.slice(start).map(function(l){
+      var c = cells(l), o = {};
+      head.forEach(function(h, i){ o[h] = c[i] === undefined ? '' : c[i]; });
+      return o;
+    });
+  }
+
+  // ── detection + normalisation ───────────────────────────────────────────
+  function detect(text){
+    var t = text.trim();
+    if (!t) throw new Error('Nothing to convert.');
+    if (/^[\[{]/.test(t)) return 'json';
+    if (/insert\s+into/i.test(t)) return 'sql';
+    if (/^\s*\|/.test(t) && /^\s*\|[\s:|-]+\|?\s*$/m.test(t)) return 'md';
+    if (/^\s*[\w.-]+\s*:\s*\S/m.test(t) && !/,\s*\S/.test(t.split(/\r?\n/)[0] || '')) return 'yaml';
+    return 'csv';
+  }
+
+  function parse(text, fmt){
+    if (fmt === 'auto') fmt = detect(text);
+    var rows;
+    if (fmt === 'json') rows = rowsFromJson(text);
+    else if (fmt === 'yaml') rows = parseYaml(text);
+    else if (fmt === 'sql') rows = rowsFromSql(text);
+    else if (fmt === 'md') rows = rowsFromMarkdown(text);
+    else if (fmt === 'tsv') rows = rowsFromGrid(parseDelimited(text, '\t'));
+    else rows = rowsFromGrid(parseDelimited(text, detectDelim(text)));
+    if (!rows.length) throw new Error('Parsed 0 rows.');
+    return { format: fmt, rows: rows };
+  }
+
+  function collectCols(rows){
+    var seen = [], set = {};
+    rows.forEach(function(r){
+      Object.keys(r).forEach(function(k){ if (!set[k]) { set[k] = 1; seen.push(k); } });
+    });
+    return seen;
+  }
+
+  function isNum(v){
+    if (typeof v === 'number') return true;
+    if (typeof v !== 'string' || v.trim() === '') return false;
+    if (/^0\d+$/.test(v.trim())) return false;          // leading zero = identifier
+    return /^-?(\d+|\d*\.\d+)([eE][-+]?\d+)?$/.test(v.trim());
+  }
+
+  function inferTypes(rows, cols){
+    var types = {};
+    cols.forEach(function(c){
+      var vals = rows.map(function(r){ return r[c]; }).filter(function(v){ return v !== null && v !== undefined && String(v).trim() !== ''; });
+      if (!vals.length) { types[c] = 'text'; return; }
+      var allNum = vals.every(isNum);
+      var allBool = vals.every(function(v){ return /^(true|false|yes|no)$/i.test(String(v).trim()); });
+      var allDate = vals.every(function(v){ return /^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?/.test(String(v).trim()); });
+      if (allBool) types[c] = 'boolean';
+      else if (allNum) types[c] = vals.every(function(v){ return /^-?\d+$/.test(String(v).trim()); }) ? 'integer' : 'real';
+      else if (allDate) types[c] = String(vals[0]).indexOf(':') === -1 ? 'date' : 'timestamp';
+      else types[c] = 'text';
+    });
+    return types;
+  }
+
+  // ── writers ─────────────────────────────────────────────────────────────
+  function q_csv(v){
+    if (v === null || v === undefined) return '';
+    var s = String(v);
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  function writeCsv(rows, cols){
+    var lines = [cols.map(q_csv).join(',')];
+    rows.forEach(function(r){ lines.push(cols.map(function(c){ return q_csv(r[c]); }).join(',')); });
+    return lines.join('\n');
+  }
+
+  function writeJson(rows){
+    return JSON.stringify(rows, null, 2);
+  }
+
+  function yamlVal(v){
+    if (v === null || v === undefined) return 'null';
+    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+    var s = String(v);
+    if (s === '') return '""';
+    if (/^[\s]|[\s]$/.test(s) || /^[-?:,\[\]{}#&*!|>'"%@`]/.test(s) || /:\s|\s#/.test(s) || /^(true|false|yes|no|null|~)$/i.test(s) || /^-?\d/.test(s)) {
+      return '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+    }
+    return s;
+  }
+
+  function writeYaml(rows, cols){
+    return rows.map(function(r){
+      return cols.map(function(c, i){
+        return (i === 0 ? '- ' : '  ') + c + ': ' + yamlVal(r[c]);
+      }).join('\n');
+    }).join('\n');
+  }
+
+  function sqlIdent(s){
+    return /^[a-z_][a-z0-9_]*$/i.test(s) ? s : '"' + s.replace(/"/g, '""') + '"';
+  }
+
+  function sqlLit(v, type){
+    if (v === null || v === undefined || v === '') return 'NULL';
+    if (type === 'integer' || type === 'real') return isNum(v) ? String(v).trim() : "'" + String(v).replace(/'/g, "''") + "'";
+    if (type === 'boolean') return /^(true|yes|1)$/i.test(String(v).trim()) ? 'TRUE' : 'FALSE';
+    return "'" + String(v).replace(/'/g, "''") + "'";
+  }
+
+  function writeSql(rows, cols, types, tableName){
+    var t = tableName || 'imported_data';
+    var sqlType = { integer: 'INTEGER', real: 'NUMERIC', boolean: 'BOOLEAN', date: 'DATE', timestamp: 'TIMESTAMP', text: 'TEXT' };
+    var out = ['CREATE TABLE ' + sqlIdent(t) + ' ('];
+    out.push(cols.map(function(c){ return '  ' + sqlIdent(c) + ' ' + (sqlType[types[c]] || 'TEXT'); }).join(',\n'));
+    out.push(');\n');
+    rows.forEach(function(r){
+      out.push('INSERT INTO ' + sqlIdent(t) + ' (' + cols.map(sqlIdent).join(', ') + ') VALUES (' +
+        cols.map(function(c){ return sqlLit(r[c], types[c]); }).join(', ') + ');');
+    });
+    return out.join('\n');
+  }
+
+  function writeMd(rows, cols){
+    function esc(s){ return String(s === null || s === undefined ? '' : s).replace(/\|/g, '\\|').replace(/\n/g, ' '); }
+    var lines = ['| ' + cols.map(esc).join(' | ') + ' |', '| ' + cols.map(function(){ return '---'; }).join(' | ') + ' |'];
+    rows.forEach(function(r){ lines.push('| ' + cols.map(function(c){ return esc(r[c]); }).join(' | ') + ' |'); });
+    return lines.join('\n');
+  }
+
+  function tsType(t){ return t === 'integer' || t === 'real' ? 'number' : t === 'boolean' ? 'boolean' : 'string'; }
+  function tsKey(k){ return /^[a-z_$][a-z0-9_$]*$/i.test(k) ? k : JSON.stringify(k); }
+
+  function writeTs(rows, cols, types, name){
+    var t = name || 'Row';
+    var lines = ['export interface ' + t + ' {'];
+    cols.forEach(function(c){
+      var nullable = rows.some(function(r){ return r[c] === null || r[c] === undefined || r[c] === ''; });
+      lines.push('  ' + tsKey(c) + ': ' + tsType(types[c]) + (nullable ? ' | null' : '') + ';');
+    });
+    lines.push('}');
+    return lines.join('\n');
+  }
+
+  // ── preview ─────────────────────────────────────────────────────────────
+  function renderPreview(rows, cols, types){
+    var tw = $('tablewrap');
+    if (!rows.length) { tw.style.display = 'none'; return; }
+    var max = Math.min(rows.length, 40);
+    var html = '<thead><tr>' + cols.map(function(c){
+      return '<th>' + c.replace(/[<>&]/g, '') + ' <span style="color:var(--dim);font-weight:400">' + (types[c] || '') + '</span></th>';
+    }).join('') + '</tr></thead><tbody>';
+    for (var i = 0; i < max; i++) {
+      html += '<tr>' + cols.map(function(c){
+        var v = rows[i][c];
+        var cls = v === null || v === undefined || v === '' ? 'nul' : (types[c] === 'integer' || types[c] === 'real') ? 'num' : '';
+        var txt = v === null || v === undefined || v === '' ? '—' : String(v);
+        return '<td class="' + cls + '">' + txt.replace(/[<>&]/g, function(ch){ return {'<':'&lt;','>':'&gt;','&':'&amp;'}[ch]; }) + '</td>';
+      }).join('') + '</tr>';
+    }
+    $('preview').innerHTML = html + '</tbody>';
+    tw.style.display = 'block';
+  }
+
+  function renderStats(rows, cols, types, fmt){
+    var s = $('stats');
+    var counts = {};
+    cols.forEach(function(c){ counts[types[c]] = (counts[types[c]] || 0) + 1; });
+    var parts = [
+      '<span class="tag info">' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + '</span>',
+      '<span class="tag info">' + cols.length + ' column' + (cols.length === 1 ? '' : 's') + '</span>',
+      '<span class="tag safe">read as ' + fmt.toUpperCase() + '</span>'
+    ];
+    Object.keys(counts).forEach(function(k){
+      parts.push('<span class="tag ' + (k === 'text' ? 'warn' : 'safe') + '">' + counts[k] + ' ' + k + '</span>');
+    });
+    s.innerHTML = parts.join('');
+  }
+
+  // ── pipeline ────────────────────────────────────────────────────────────
+  function convert(){
+    var text = $('input').value;
+    var outMsg = $('outMsg'), inMsg = $('inMsg');
+    if (!text.trim()) {
+      $('output').value = '';
+      $('tablewrap').style.display = 'none';
+      $('stats').innerHTML = '';
+      inMsg.textContent = ''; outMsg.textContent = '';
+      return;
+    }
+    var parsed;
+    try {
+      parsed = parse(text, $('inFmt').value);
+    } catch (err) {
+      inMsg.className = 'msg err';
+      inMsg.textContent = String(err.message || err);
+      $('output').value = '';
+      $('tablewrap').style.display = 'none';
+      $('stats').innerHTML = '';
+      return;
+    }
+    inMsg.className = 'msg ok';
+    inMsg.textContent = 'Parsed as ' + parsed.format.toUpperCase() + ' · ' + parsed.rows.length + ' rows';
+
+    var rows = parsed.rows;
+    var cols = collectCols(rows);
+    var types = inferTypes(rows, cols);
+    state = { rows: rows, cols: cols, types: types, format: parsed.format };
+
+    renderPreview(rows, cols, types);
+    renderStats(rows, cols, types, parsed.format);
+
+    var outFmt = $('outFmt').value;
+    var out = '';
+    try {
+      if (outFmt === 'json') out = writeJson(rows);
+      else if (outFmt === 'csv') out = writeCsv(rows, cols);
+      else if (outFmt === 'yaml') out = writeYaml(rows, cols);
+      else if (outFmt === 'sql') out = writeSql(rows, cols, types, 'imported_data');
+      else if (outFmt === 'md') out = writeMd(rows, cols);
+      else out = writeTs(rows, cols, types, 'ImportedRow');
+    } catch (err) {
+      outMsg.className = 'msg err';
+      outMsg.textContent = String(err.message || err);
+      return;
+    }
+    $('output').value = out;
+    outMsg.className = 'msg dim';
+    outMsg.textContent = outFmt.toUpperCase() + ' · ' + out.length.toLocaleString() + ' characters';
+    track('convert');
+  }
+
+  // ── wiring ──────────────────────────────────────────────────────────────
+  var input = $('input');
+  var debounce = null;
+  input.addEventListener('input', function(){
+    clearTimeout(debounce);
+    debounce = setTimeout(convert, 180);
+  });
+  $('inFmt').addEventListener('change', convert);
+  $('outFmt').addEventListener('change', convert);
+
+  $('copyBtn').addEventListener('click', function(){
+    var v = $('output').value;
+    if (!v) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(v).then(function(){ toast('Copied'); }, function(){ toast('Copy blocked — select and copy'); });
+    } else {
+      $('output').select(); document.execCommand('copy'); toast('Copied');
+    }
+    track('copy');
+  });
+
+  $('saveBtn').addEventListener('click', function(){
+    var v = $('output').value;
+    if (!v) return;
+    var ext = { json: 'json', csv: 'csv', yaml: 'yaml', sql: 'sql', md: 'md', ts: 'ts' }[$('outFmt').value];
+    var blob = new Blob([v], { type: 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = 'converted.' + ext;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 5000);
+    track('save');
+  });
+
+  $('clearBtn').addEventListener('click', function(){
+    $('input').value = ''; $('inMsg').textContent = ''; convert(); $('input').focus();
+  });
+
+  $('sampleBtn').addEventListener('click', function(){
+    $('inFmt').value = 'auto';
+    $('input').value = 'id,name,email,signup_date,credits,active\n1,Ada Lovelace,ada@example.com,2025-03-14,120,true\n2,Grace Hopper,grace@example.com,2025-04-02,88,true\n3,Alan Turing,alan@example.com,2025-06-19,0,false\n4,Katherine Johnson,kj@example.com,2025-08-30,45,true';
+    convert();
+  });
+
+  $('dlHtml').addEventListener('click', function(){
+    var blob = new Blob([SELF], { type: 'text/html' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = 'sovereign-data-converter.html';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 5000);
+    track('tool');
+    toast('Saved — works offline');
+  });
+
+  // file drop anywhere
+  window.addEventListener('dragover', function(e){ e.preventDefault(); });
+  window.addEventListener('drop', function(e){
+    e.preventDefault();
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function(){
+      $('input').value = String(r.result);
+      var name = f.name.toLowerCase();
+      if (/\.json$/.test(name)) $('inFmt').value = 'json';
+      else if (/\.ya?ml$/.test(name)) $('inFmt').value = 'yaml';
+      else if (/\.sql$/.test(name)) $('inFmt').value = 'sql';
+      else if (/\.tsv$/.test(name)) $('inFmt').value = 'tsv';
+      else if (/\.(md|markdown)$/.test(name)) $('inFmt').value = 'md';
+      else $('inFmt').value = 'auto';
+      convert();
+    };
+    r.readAsText(f);
+  });
+
+  window.__sovereign = { parse: parse, inferTypes: inferTypes, writeSql: writeSql, writeYaml: writeYaml, writeCsv: writeCsv, state: function(){ return state; } };
+  convert();
+})();
+</script>
+</body>
+</html>

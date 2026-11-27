@@ -14,8 +14,9 @@ Live: https://krisakornutama.github.io/sovereign-os-tools/
 | **QR Studio** | QR codes for links, Wi-Fi, vCard, SMS, email, PromptPay. SVG + PNG export. | [`qr/index.html`](qr/index.html) |
 | **Metadata Scrubber** | Reads GPS, camera, timestamp and software tags out of JPEG/PNG, then writes a clean copy. | [`exif/index.html`](exif/index.html) |
 | **Image Squeezer** | Batch-compresses photos to a target KB budget, keeping the highest quality that fits. | [`squeeze/index.html`](squeeze/index.html) |
+| **Data Converter** | CSV, JSON, YAML, SQL INSERT and Markdown tables, with column type inference. | [`convert/index.html`](convert/index.html) |
 
-Upcoming: PDF Toolkit, Data Converter, Thai Doc Helper.
+Upcoming: PDF Toolkit, Thai Doc Helper.
 
 ## Why
 
