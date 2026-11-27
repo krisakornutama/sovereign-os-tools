@@ -15,8 +15,9 @@ Live: https://krisakornutama.github.io/sovereign-os-tools/
 | **Metadata Scrubber** | Reads GPS, camera, timestamp and software tags out of JPEG/PNG, then writes a clean copy. | [`exif/index.html`](exif/index.html) |
 | **Image Squeezer** | Batch-compresses photos to a target KB budget, keeping the highest quality that fits. | [`squeeze/index.html`](squeeze/index.html) |
 | **Data Converter** | CSV, JSON, YAML, SQL INSERT and Markdown tables, with column type inference. | [`convert/index.html`](convert/index.html) |
+| **Thai Doc Helper** | Thai ID checksum, PromptPay payload inspector, Buddhist-era dates, baht in words. | [`thai/index.html`](thai/index.html) |
 
-Upcoming: PDF Toolkit, Thai Doc Helper.
+Upcoming: PDF Toolkit.
 
 ## Why
 

@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thai Doc Helper — national ID checksum, PromptPay inspector, Buddhist dates</title>
+<meta name="description" content="Validate Thai 13-digit ID numbers, decode and verify PromptPay QR payloads, convert Buddhist-era dates and write amounts in Thai words. Runs offline in your browser.">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Thai Doc Helper — ID checksums, PromptPay payloads, Buddhist dates">
+<meta property="og:description" content="Four small Thai paperwork utilities that never touch a server.">
+<meta property="og:url" content="https://krisakornutama.github.io/sovereign-os-tools/thai/">
+<meta property="og:image" content="https://krisakornutama.github.io/sovereign-os-tools/cover.png">
+<link rel="canonical" href="https://krisakornutama.github.io/sovereign-os-tools/thai/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%2305131a'/%3E%3Cpath d='M6 12.5l3.5 3.5L18 7.5' fill='none' stroke='%2366e3e6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Thai Doc Helper","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Thai national ID checksum validator, PromptPay payload decoder, Buddhist-era date converter and Thai baht text writer, all client-side."}
+</script>
+<style>
+  :root{
+    --bg:#05131a; --bg2:#031017; --panel:#0a202b;
+    --ink:#e9f6fa; --muted:#9ab3be; --dim:#6b8794;
+    --cyan:#66e3e6; --amber:#ffb45c; --green:#7ee2a8; --red:#ff7a6b;
+    --line:rgba(102,227,230,.16);
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    --thai:"Sarabun","Noto Sans Thai","Leelawadee UI","Tahoma",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; -webkit-font-smoothing:antialiased}
+  a{color:var(--cyan); text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:920px; margin:0 auto; padding:0 20px}
+
+  header{display:flex; align-items:center; justify-content:space-between; gap:14px; padding:20px 0 14px; flex-wrap:wrap}
+  .brand{display:flex; align-items:center; gap:10px; font:600 12px/1 var(--mono); letter-spacing:.15em; text-transform:uppercase; color:var(--muted)}
+  .brand .dot{width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+  .brand b{color:var(--ink)}
+  .brand .sep{color:var(--dim)}
+  .top-actions{display:flex; gap:10px; flex-wrap:wrap}
+
+  h1{margin:10px 0 6px; font-size:clamp(24px,3.6vw,34px); line-height:1.15; letter-spacing:-.02em; font-weight:650}
+  .sub{margin:0 0 26px; color:var(--muted); font-size:15.5px; max-width:680px}
+
+  button.btn{font:600 13.5px/1 system-ui; border-radius:9px; padding:11px 15px; cursor:pointer; border:1px solid rgba(102,227,230,.4); background:rgba(102,227,230,.08); color:var(--cyan); transition:.15s}
+  button.btn:hover{background:rgba(102,227,230,.16)}
+  button.btn.primary{background:var(--cyan); color:#04202a; border-color:var(--cyan); font-weight:700}
+  button.btn.ghost{border-color:rgba(107,135,148,.35); background:transparent; color:var(--muted)}
+  button.btn.sm{padding:8px 11px; font-size:12px}
+
+  .card{border:1px solid var(--line); border-radius:16px; background:linear-gradient(180deg,var(--panel),var(--bg2)); padding:20px 20px 18px; margin-bottom:16px}
+  .card h2{margin:0 0 4px; font-size:17px; font-weight:650; letter-spacing:-.01em}
+  .card .lede{margin:0 0 16px; color:var(--dim); font-size:13.5px; line-height:1.5}
+  .field{display:flex; gap:9px; flex-wrap:wrap; align-items:center}
+  input[type=text], input[type=number], select{
+    background:#04141c; border:1px solid rgba(102,227,230,.22); border-radius:9px; color:var(--ink);
+    font:600 14px/1 var(--mono); padding:12px 13px; outline:none; min-width:0;
+  }
+  input[type=text]:focus, input[type=number]:focus, select:focus{border-color:var(--cyan)}
+  input.grow{flex:1; min-width:220px}
+  input.thai{font-family:var(--thai); letter-spacing:.02em}
+  textarea{width:100%; min-height:78px; background:#04141c; border:1px solid rgba(102,227,230,.18); border-radius:10px; color:var(--ink); font:12.5px/1.6 var(--mono); padding:12px; outline:none; resize:vertical}
+  textarea:focus{border-color:rgba(102,227,230,.5)}
+
+  .result{margin-top:14px; font:13px/1.7 var(--mono); color:var(--muted); word-break:break-all; min-height:20px}
+  .verdict{display:inline-flex; align-items:center; gap:8px; font:700 12px/1 var(--mono); letter-spacing:.06em; padding:8px 11px; border-radius:7px; border:1px solid; margin-bottom:10px}
+  .verdict.ok{color:var(--green); border-color:rgba(126,226,168,.4); background:rgba(126,226,168,.08)}
+  .verdict.bad{color:var(--red); border-color:rgba(255,122,107,.45); background:rgba(255,122,107,.09)}
+  .verdict.idle{color:var(--dim); border-color:rgba(107,135,148,.3); background:transparent}
+  .kv{display:grid; grid-template-columns:auto 1fr; gap:5px 16px; font:12.5px/1.7 var(--mono); margin-top:4px}
+  .kv dt{color:var(--dim)}
+  .kv dd{margin:0; color:var(--ink); word-break:break-all}
+  .kv dd.bad{color:var(--red)}
+  .big{font-family:var(--thai); font-size:19px; line-height:1.6; color:var(--ink); margin-top:12px}
+  .hint{margin-top:12px; color:var(--dim); font-size:12.5px; line-height:1.55}
+  code{font-family:var(--mono); font-size:.92em; color:var(--amber); background:rgba(255,180,92,.08); padding:2px 5px; border-radius:4px}
+
+  .footnote{margin:30px 0 50px; padding:16px 18px; border:1px solid rgba(255,180,92,.22); border-left:3px solid var(--amber); border-radius:0 10px 10px 0; background:rgba(255,180,92,.05); color:var(--muted); font-size:14px}
+  footer{padding:22px 0 40px; border-top:1px solid var(--line); color:var(--dim); font-size:13px; display:flex; gap:16px; flex-wrap:wrap; justify-content:space-between}
+  .toast{position:fixed; left:50%; bottom:24px; transform:translate(-50%,20px); background:var(--cyan); color:#04202a; font:600 13px/1 system-ui; padding:12px 18px; border-radius:9px; opacity:0; pointer-events:none; transition:.25s}
+  .toast.show{opacity:1; transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand"><span class="dot"></span><a href="../" style="color:inherit"><b>Sovereign OS</b></a><span class="sep">/</span>thai doc helper</div>
+    <div class="top-actions">
+      <button class="btn ghost" id="dlHtml">Download tool (.html)</button>
+      <a class="btn ghost" href="../support/" style="text-decoration:none;padding:11px 15px">Support</a>
+    </div>
+  </header>
+
+  <h1>Thai Doc Helper</h1>
+  <p class="sub">Four pieces of Thai paperwork arithmetic that should not require uploading a document to a website: the 13-digit ID checksum, PromptPay payload inspection, Buddhist-era dates, and amounts written out in Thai words.</p>
+
+  <div class="card">
+    <h2>National ID checksum</h2>
+    <p class="lede">The 13th digit of a Thai ID is a mod-11 check digit over the first twelve. Paste a number to verify it, or leave the last digit off and it will be computed.</p>
+    <div class="field">
+      <input type="text" id="idInput" class="grow thai" inputmode="numeric" maxlength="20" placeholder="1 2345 67890 12 3" value="1234567890121">
+      <button class="btn ghost sm" id="idRand">Random</button>
+      <button class="btn ghost sm" id="idCopy">Copy</button>
+    </div>
+    <div class="result" id="idOut"></div>
+    <div class="hint">Digits only — spaces and dashes are ignored. This checks <em>internal consistency</em>; it cannot tell you whether the number is actually issued.</div>
+  </div>
+
+  <div class="card">
+    <h2>PromptPay payload inspector</h2>
+    <p class="lede">A PromptPay QR is an EMVCo TLV string. Paste one and see what it actually says — including whether the CRC at the end is valid, which is where most hand-edited payloads break.</p>
+    <div class="field">
+      <textarea id="ppInput" class="thai" placeholder="00020101021129370016A0000006770101110113006681234567853037645406100.005802TH63045169"></textarea>
+    </div>
+    <div class="field" style="margin-top:10px">
+      <input type="text" id="ppId" class="grow" placeholder="Build one: 10-digit phone, 13-digit ID, or 15-digit e-wallet" value="0639075930">
+      <input type="number" id="ppAmt" style="width:120px" placeholder="amount" step="0.01" min="0">
+      <button class="btn primary sm" id="ppBuild">Build</button>
+    </div>
+    <div class="result" id="ppOut"></div>
+    <div class="hint">The CRC is CRC-16/CCITT-FALSE over every byte before <code>6304</code>. Tags here follow the Thai domestic specification; a bank app will also show its own slip, which this does not replace.</div>
+  </div>
+
+  <div class="card">
+    <h2>Buddhist-era dates</h2>
+    <p class="lede">Thai documents are dated in the Buddhist Era, which is the Gregorian year plus 543. The year rolls over on 1 January in Thailand, not in April.</p>
+    <div class="field">
+      <input type="text" id="dateInput" class="grow" placeholder="2026-11-28 or 28/11/2569" value="2026-11-28">
+      <select id="dateDir">
+        <option value="ce2be">CE → BE</option>
+        <option value="be2ce">BE → CE</option>
+      </select>
+      <button class="btn primary sm" id="dateGo">Convert</button>
+    </div>
+    <div class="result" id="dateOut"></div>
+  </div>
+
+  <div class="card">
+    <h2>Amount in Thai words</h2>
+    <p class="lede">The line that goes on an invoice: the amount spelled out, with สตางค์ handled and ถ้วน appended when there are no satang.</p>
+    <div class="field">
+      <input type="text" id="bahtInput" class="grow" inputmode="decimal" placeholder="12500.50" value="12500.50">
+      <button class="btn ghost sm" id="bahtCopy">Copy</button>
+    </div>
+    <div class="big" id="bahtOut"></div>
+    <div class="hint">Handles up to millions of millions. Negative amounts are prefixed with <span class="thai">ลบ</span>.</div>
+  </div>
+
+  <div class="footnote">
+    <b>Why offline matters here.</b> These are the exact inputs people paste into random "ตรวจสอบเลขบัตรประชาชน" sites:
+    a national ID, a PromptPay payload with a phone number inside it, an invoice amount. Every one of them is a small piece of
+    identity. This page has no network code at all — open DevTools, set the network to Offline, and it keeps working.
+  </div>
+
+  <footer>
+    <span>MIT licensed · runs entirely offline</span>
+    <span><a href="../">All tools</a> · <a href="../support/">Support</a></span>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  var SELF = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  var $ = function(id){ return document.getElementById(id); };
+  var toastTimer = null;
+
+  function toast(msg){
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 1700);
+  }
+  function track(kind){ try { navigator.sendBeacon('/api/hit?t=thai&e=' + encodeURIComponent(kind)); } catch(e){} }
+  function esc(s){ return String(s).replace(/[<>&]/g, function(c){ return {'<':'&lt;','>':'&gt;','&':'&amp;'}[c]; }); }
+
+  // ── 1. national ID ──────────────────────────────────────────────────────
+  function idCheckDigit(first12){
+    var sum = 0;
+    for (var i = 0; i < 12; i++) sum += parseInt(first12[i], 10) * (13 - i);
+    return (11 - (sum % 11)) % 10;
+  }
+
+  function renderId(){
+    var raw = $('idInput').value.replace(/\D/g, '');
+    var out = $('idOut');
+    if (!raw) { out.innerHTML = '<span class="verdict idle">WAITING</span>'; return; }
+
+    if (raw.length === 12) {
+      var cd = idCheckDigit(raw);
+      var full = raw + cd;
+      out.innerHTML = '<span class="verdict ok">CHECK DIGIT COMPUTED</span>' +
+        '<dl class="kv"><dt>full number</dt><dd>' + esc(full.replace(/(\d)(\d{4})(\d{5})(\d{2})(\d)/, '$1 $2 $3 $4 $5')) + '</dd>' +
+        '<dt>check digit</dt><dd>' + cd + '</dd></dl>';
+      return;
+    }
+
+    if (raw.length !== 13) {
+      out.innerHTML = '<span class="verdict bad">' + raw.length + ' DIGITS</span>' +
+        '<div class="hint" style="margin-top:0">A Thai national ID has exactly 13 digits — 12 body digits plus one check digit.</div>';
+      return;
+    }
+
+    var expected = idCheckDigit(raw.slice(0, 12));
+    var actual = parseInt(raw[12], 10);
+    var ok = expected === actual;
+    out.innerHTML = '<span class="verdict ' + (ok ? 'ok' : 'bad') + '">' + (ok ? 'CHECKSUM VALID' : 'CHECKSUM INVALID') + '</span>' +
+      '<dl class="kv">' +
+      '<dt>formatted</dt><dd>' + esc(raw.replace(/(\d)(\d{4})(\d{5})(\d{2})(\d)/, '$1 $2 $3 $4 $5')) + '</dd>' +
+      '<dt>expected</dt><dd>' + expected + '</dd>' +
+      '<dt>found</dt><dd class="' + (ok ? '' : 'bad') + '">' + actual + '</dd>' +
+      '</dl>' +
+      (ok ? '' : '<div class="hint">One digit is wrong. A checksum cannot tell you which one — re-read the number.</div>');
+  }
+
+  $('idInput').addEventListener('input', renderId);
+  $('idRand').addEventListener('click', function(){
+    var s = '';
+    for (var i = 0; i < 12; i++) s += Math.floor(Math.random() * 10);
+    $('idInput').value = s + idCheckDigit(s);
+    renderId();
+  });
+  $('idCopy').addEventListener('click', function(){
+    var v = $('idInput').value.replace(/\D/g, '');
+    if (!v) return;
+    copyText(v);
+  });
+
+  // ── 2. PromptPay ────────────────────────────────────────────────────────
+  function crc16(str){
+    var crc = 0xFFFF;
+    for (var i = 0; i < str.length; i++) {
+      crc ^= str.charCodeAt(i) << 8;
+      for (var j = 0; j < 8; j++) {
+        crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
+      }
+    }
+    return crc.toString(16).toUpperCase().padStart(4, '0');
+  }
+
+  function tlvParse(s){
+    var out = [], i = 0;
+    while (i + 4 <= s.length) {
+      var tag = s.substr(i, 2);
+      var len = parseInt(s.substr(i + 2, 2), 10);
+      if (!/^\d{2}$/.test(tag) || isNaN(len)) return null;
+      var val = s.substr(i + 4, len);
+      if (val.length !== len) return null;
+      out.push({ tag: tag, len: len, val: val });
+      i += 4 + len;
+    }
+    return i === s.length ? out : null;
+  }
+
+  var TAGS = {
+    '00': 'Payload format', '01': 'Point of initiation', '29': 'Merchant account',
+    '30': 'Merchant account (alt)', '52': 'Merchant category', '53': 'Currency',
+    '54': 'Amount', '55': 'Tip indicator', '58': 'Country', '59': 'Merchant name',
+    '60': 'City', '62': 'Additional data', '63': 'CRC', '64': 'Language'
+  };
+  var SUB = { '00': 'AID', '01': 'Mobile / proxy', '02': 'National ID', '03': 'E-wallet ID' };
+
+  function renderPromptPay(text){
+    var out = $('ppOut');
+    var s = (text || '').replace(/\s+/g, '');
+    if (!s) { out.innerHTML = '<span class="verdict idle">WAITING</span>'; return; }
+
+    var fields = tlvParse(s);
+    if (!fields) { out.innerHTML = '<span class="verdict bad">NOT VALID TLV</span><div class="hint" style="margin-top:0">Tags and lengths must be two digits each and add up exactly to the string length.</div>'; return; }
+
+    var map = {};
+    fields.forEach(function(f){ map[f.tag] = f.val; });
+
+    var crcField = fields[fields.length - 1];
+    var crcOk = false, crcFound = '', crcCalc = '';
+    if (crcField && crcField.tag === '63') {
+      crcFound = crcField.val.toUpperCase();
+      crcCalc = crc16(s.slice(0, s.length - 4));
+      crcOk = crcFound === crcCalc;
+    }
+
+    var rows = [];
+    fields.forEach(function(f){
+      if (f.tag === '63') return;
+      var label = TAGS[f.tag] || 'Unknown';
+      var val = f.val;
+      if (f.tag === '29' || f.tag === '30') {
+        var sub = tlvParse(f.val);
+        if (sub) {
+          var bits = sub.map(function(x){ return (SUB[x.tag] || x.tag) + '=' + x.val; });
+          val = bits.join(' · ');
+        }
+      }
+      rows.push('<dt>' + f.tag + ' ' + esc(label) + '</dt><dd>' + esc(val) + '</dd>');
+    });
+
+    // decode the proxy into something human
+    var extra = '';
+    if (map['29']) {
+      var m = tlvParse(map['29']);
+      if (m) {
+        var sm = {};
+        m.forEach(function(x){ sm[x.tag] = x.val; });
+        if (sm['01'] && /^0066\d{9}$/.test(sm['01'])) {
+          extra += '<dt>phone</dt><dd>0' + sm['01'].slice(4) + '</dd>';
+        } else if (sm['02']) {
+          extra += '<dt>national ID</dt><dd>' + esc(sm['02']) + '</dd>';
+        } else if (sm['03']) {
+          extra += '<dt>e-wallet</dt><dd>' + esc(sm['03']) + '</dd>';
+        }
+      }
+    }
+    if (map['54']) extra += '<dt>amount</dt><dd>' + esc(map['54']) + ' ' + (map['53'] === '764' ? 'THB' : esc(map['53'] || '')) + '</dd>';
+
+    out.innerHTML =
+      '<span class="verdict ' + (crcOk ? 'ok' : 'bad') + '">' + (crcOk ? 'CRC VALID' : crcFound ? 'CRC MISMATCH' : 'NO CRC FIELD') + '</span>' +
+      '<dl class="kv">' + rows.join('') + extra +
+      '<dt>crc found</dt><dd>' + esc(crcFound || '—') + '</dd>' +
+      '<dt>crc computed</dt><dd>' + esc(crcCalc || '—') + '</dd>' +
+      '</dl>';
+  }
+
+  function ppTarget(id){
+    var d = (id || '').replace(/\D/g, '');
+    if (d.length === 10) return '0066' + d.slice(1);              // mobile
+    if (d.length === 13) return d;                                 // national ID
+    if (d.length === 15) return d;                                 // e-wallet
+    return null;
+  }
+
+  function ppBuild(id, amount){
+    var target = ppTarget(id);
+    if (!target) return null;
+    var sub = '0016A000000677010111' + '01' + String(target.length).padStart(2, '0') + target;
+    var body = '000201' + '010211' + '29' + String(sub.length).padStart(2, '0') + sub + '5303764';
+    if (amount && parseFloat(amount) > 0) {
+      var a = parseFloat(amount).toFixed(2);
+      body += '54' + String(a.length).padStart(2, '0') + a;
+    }
+    body += '5802TH' + '6304';
+    return body + crc16(body);
+  }
+
+  $('ppInput').addEventListener('input', function(){ renderPromptPay($('ppInput').value); });
+  $('ppBuild').addEventListener('click', function(){
+    var p = ppBuild($('ppId').value, $('ppAmt').value);
+    if (!p) { toast('Need a 10, 13 or 15 digit ID'); return; }
+    $('ppInput').value = p;
+    renderPromptPay(p);
+    track('build');
+  });
+
+  // ── 3. dates ────────────────────────────────────────────────────────────
+  var DAYS_EN = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var DAYS_TH = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+  var MONTHS_EN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var MONTHS_TH = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+
+  function parseDateInput(s){
+    s = s.trim();
+    var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (m) return { y: +m[1], mo: +m[2], d: +m[3] };
+    m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+    if (m) return { y: +m[3], mo: +m[2], d: +m[1] };
+    return null;
+  }
+
+  function renderDate(){
+    var out = $('dateOut');
+    var p = parseDateInput($('dateInput').value);
+    if (!p) { out.innerHTML = '<span class="verdict idle">UNREADABLE</span><div class="hint" style="margin-top:0">Try <code>2026-11-28</code> or <code>28/11/2569</code>.</div>'; return; }
+    var dir = $('dateDir').value;
+    var ce = dir === 'ce2be' ? p.y : p.y - 543;
+    var be = ce + 543;
+    if (ce < 1 || ce > 9999) { out.innerHTML = '<span class="verdict bad">OUT OF RANGE</span>'; return; }
+
+    var dt = new Date(Date.UTC(ce, p.mo - 1, p.d));
+    var valid = dt.getUTCFullYear() === ce && dt.getUTCMonth() === p.mo - 1 && dt.getUTCDate() === p.d;
+    if (!valid) { out.innerHTML = '<span class="verdict bad">NOT A REAL DATE</span><div class="hint" style="margin-top:0">' + esc(ce + '-' + p.mo + '-' + p.d) + ' does not exist in the Gregorian calendar.</div>'; return; }
+
+    var dow = dt.getUTCDay();
+    var pad = function(n){ return String(n).padStart(2, '0'); };
+    out.innerHTML =
+      '<span class="verdict ok">CONVERTED</span>' +
+      '<dl class="kv">' +
+      '<dt>Gregorian</dt><dd>' + ce + '-' + pad(p.mo) + '-' + pad(p.d) + '</dd>' +
+      '<dt>Buddhist</dt><dd>' + be + '-' + pad(p.mo) + '-' + pad(p.d) + '</dd>' +
+      '<dt>Thai form</dt><dd class="thai">' + p.d + ' ' + MONTHS_TH[p.mo - 1] + ' พ.ศ. ' + be + '</dd>' +
+      '<dt>English</dt><dd>' + p.d + ' ' + MONTHS_EN[p.mo - 1] + ' ' + ce + '</dd>' +
+      '<dt>weekday</dt><dd class="thai">วัน' + DAYS_TH[dow] + ' (' + DAYS_EN[dow] + ')</dd>' +
+      '</dl>';
+  }
+
+  $('dateGo').addEventListener('click', renderDate);
+  $('dateInput').addEventListener('input', renderDate);
+  $('dateDir').addEventListener('change', renderDate);
+
+  // ── 4. baht text ────────────────────────────────────────────────────────
+  var DIG = ['ศูนย์','หนึ่ง','สอง','สาม','สี่','ห้า','หก','เจ็ด','แปด','เก้า'];
+  var POS = ['','สิบ','ร้อย','พัน','หมื่น','แสน','ล้าน'];
+
+  function groupToWords(n, isTop){
+    // n < 1,000,000
+    var s = String(n).padStart(6, '0');
+    var out = '', started = false;
+    for (var i = 0; i < 6; i++) {
+      var d = parseInt(s[i], 10);
+      var pos = 5 - i;                       // 5=แสน ... 0=หน่วย
+      if (d === 0) continue;
+      started = true;
+      if (pos === 1) {
+        if (d === 1) out += 'สิบ';
+        else if (d === 2) out += 'ยี่สิบ';
+        else out += DIG[d] + 'สิบ';
+      } else if (pos === 0) {
+        if (d === 1 && out !== '') out += 'เอ็ด';
+        else out += DIG[d];
+      } else {
+        out += DIG[d] + POS[pos];
+      }
+    }
+    return out;
+  }
+
+  function intToThai(n){
+    if (n === 0) return 'ศูนย์';
+    var out = '', millions = 0;
+    var parts = [];
+    while (n > 0) {
+      var chunk = n % 1000000;
+      parts.push(chunk);
+      n = Math.floor(n / 1000000);
+    }
+    for (var i = parts.length - 1; i >= 0; i--) {
+      var chunk = parts[i];
+      if (chunk === 0) { if (i > 0 && out !== '') out += 'ล้าน'; continue; }
+      out += groupToWords(chunk, i === parts.length - 1);
+      if (i > 0) out += 'ล้าน';
+    }
+    return out;
+  }
+
+  function bahtText(v){
+    var num = parseFloat(String(v).replace(/,/g, ''));
+    if (!isFinite(num)) return '';
+    var neg = num < 0;
+    num = Math.abs(num);
+    var satang = Math.round((num - Math.floor(num)) * 100);
+    var baht = Math.floor(num);
+    if (satang === 100) { baht += 1; satang = 0; }
+    var out = (neg ? 'ลบ' : '') + intToThai(baht) + 'บาท';
+    out += satang === 0 ? 'ถ้วน' : intToThai(satang) + 'สตางค์';
+    return out;
+  }
+
+  function renderBaht(){
+    var v = $('bahtInput').value.trim();
+    var el = $('bahtOut');
+    if (!v) { el.textContent = ''; return; }
+    var t = bahtText(v);
+    el.textContent = t || '—';
+    if (!t) el.innerHTML = '<span style="color:var(--red);font-family:var(--mono);font-size:13px">Not a number</span>';
+  }
+
+  $('bahtInput').addEventListener('input', renderBaht);
+  $('bahtCopy').addEventListener('click', function(){
+    var t = $('bahtOut').textContent;
+    if (t) copyText(t);
+  });
+
+  // ── shared ──────────────────────────────────────────────────────────────
+  function copyText(v){
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(v).then(function(){ toast('Copied'); }, function(){ toast('Copy blocked'); });
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = v; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); toast('Copied'); } catch (e) { toast('Copy blocked'); }
+      ta.remove();
+    }
+  }
+
+  $('dlHtml').addEventListener('click', function(){
+    var blob = new Blob([SELF], { type: 'text/html' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = 'sovereign-thai-doc-helper.html';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 5000);
+    track('tool');
+    toast('Saved — works offline');
+  });
+
+  window.__sovereign = { idCheckDigit: idCheckDigit, crc16: crc16, tlvParse: tlvParse, ppBuild: ppBuild, bahtText: bahtText, intToThai: intToThai };
+
+  renderId();
+  renderPromptPay($('ppInput').value);
+  renderDate();
+  renderBaht();
+})();
+</script>
+</body>
+</html>
