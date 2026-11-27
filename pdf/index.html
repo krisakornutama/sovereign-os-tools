@@ -141,7 +141,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 1900);
   }
-  function track(kind){ try { navigator.sendBeacon('/api/hit?t=pdf&e=' + encodeURIComponent(kind)); } catch(e){} }
+  function track(kind){ /* no beacon: a request here would contradict the whole point */ }
   function status(msg, cls){ var s = $('status'); s.className = 'status' + (cls ? ' ' + cls : ''); s.textContent = msg || ''; }
   function kb(n){ return n < 1024 ? n + ' B' : n < 1048576 ? (n/1024).toFixed(1) + ' KB' : (n/1048576).toFixed(2) + ' MB'; }
   function esc(s){ return String(s).replace(/[<>&"]/g, function(c){ return {'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]; }); }

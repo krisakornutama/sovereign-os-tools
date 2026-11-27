@@ -135,7 +135,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 1900);
   }
-  function track(kind){ try { navigator.sendBeacon('/api/hit?t=exif&e=' + encodeURIComponent(kind)); } catch(e){} }
+  function track(kind){ /* no beacon: a request here would contradict the whole point */ }
   function kb(n){ return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB'; }
 
   // ---------- JPEG ----------

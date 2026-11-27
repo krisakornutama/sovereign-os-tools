@@ -172,7 +172,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 1700);
   }
-  function track(kind){ try { navigator.sendBeacon('/api/hit?t=thai&e=' + encodeURIComponent(kind)); } catch(e){} }
+  function track(kind){ /* no beacon: a request here would contradict the whole point */ }
   function esc(s){ return String(s).replace(/[<>&]/g, function(c){ return {'<':'&lt;','>':'&gt;','&':'&amp;'}[c]; }); }
 
   // ── 1. national ID ──────────────────────────────────────────────────────

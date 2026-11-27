@@ -65,7 +65,7 @@
 
   <h1>These tools are free.<br>Here is what that costs.</h1>
   <p class="lede">
-    No ads, no accounts, no analytics beyond a page counter, no selling anything about you.
+    No ads, no accounts, no analytics, no selling anything about you.
     Every tool is MIT licensed and the whole site is static. If one of them saved you ten minutes,
     you can put something back.
   </p>
@@ -100,7 +100,7 @@
   <h2>Where it goes</h2>
   <div class="card">
     <ul>
-      <li>Time to build the next tool (PDF Toolkit, Image Squeezer, Data Converter are queued)</li>
+      <li>Building more of them — the current set covers QR codes, photo metadata, image size, data formats, Thai paperwork and PDF pages</li>
       <li>Keeping the existing ones working as browsers change</li>
       <li>Domain and hosting — small, but not zero</li>
       <li>Hardware for the ESP32 side of the Sovereign OS projects</li>
@@ -210,7 +210,8 @@
     if (card) card.innerHTML = '<h3>PromptPay</h3><p>Coming shortly — the QR is generated locally from a configured ID.</p>';
   }
 
-  try { navigator.sendBeacon('/api/hit?t=support&e=view'); } catch(e){}
+  // No page-view beacon here on purpose: this page's whole argument is that
+  // nothing is sent anywhere, and a request in the network tab would break it.
 })();
 </script>
 </body>

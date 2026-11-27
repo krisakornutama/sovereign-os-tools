@@ -177,7 +177,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 1900);
   }
-  function track(kind){ try { navigator.sendBeacon('/api/hit?t=squeeze&e=' + encodeURIComponent(kind)); } catch(e){} }
+  function track(kind){ /* no beacon: a request here would contradict the whole point */ }
   function kb(n){ return n < 1024 ? n + ' B' : (n/1024).toFixed(n < 102400 ? 1 : 0) + ' KB'; }
   function extFor(mime){ return mime === 'image/webp' ? 'webp' : mime === 'image/png' ? 'png' : 'jpg'; }
   function baseName(name){ return name.replace(/\.[^.]+$/, ''); }

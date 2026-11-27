@@ -172,7 +172,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 1700);
   }
-  function track(kind){ try { navigator.sendBeacon('/api/hit?t=convert&e=' + encodeURIComponent(kind)); } catch(e){} }
+  function track(kind){ /* no beacon: a request here would contradict the whole point */ }
 
   // ── CSV ─────────────────────────────────────────────────────────────────
   function parseDelimited(text, delim){
