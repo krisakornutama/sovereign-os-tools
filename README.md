@@ -16,8 +16,9 @@ Live: https://krisakornutama.github.io/sovereign-os-tools/
 | **Image Squeezer** | Batch-compresses photos to a target KB budget, keeping the highest quality that fits. | [`squeeze/index.html`](squeeze/index.html) |
 | **Data Converter** | CSV, JSON, YAML, SQL INSERT and Markdown tables, with column type inference. | [`convert/index.html`](convert/index.html) |
 | **Thai Doc Helper** | Thai ID checksum, PromptPay payload inspector, Buddhist-era dates, baht in words. | [`thai/index.html`](thai/index.html) |
+| **PDF Toolkit** | Merge, split, reorder, rotate and delete PDF pages with a hand-written parser and writer. | [`pdf/index.html`](pdf/index.html) |
 
-Upcoming: PDF Toolkit.
+All five run with no network access. Nothing is on a roadmap that needs a server.
 
 ## Why
 
