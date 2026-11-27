@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sovereign OS Tools — utilities that work with the internet off</title>
+<meta name="description" content="Small, single-file tools that run entirely in your browser. No upload, no account, no telemetry. Download any tool as one .html file and it keeps working offline.">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Sovereign OS Tools — utilities that work with the internet off">
+<meta property="og:description" content="Single-file browser tools. No upload, no account, no telemetry. Download one .html file and it still works offline.">
+<meta property="og:url" content="https://krisakornutama.github.io/sovereign-os-tools/">
+<meta property="og:image" content="https://krisakornutama.github.io/sovereign-os-tools/cover.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://krisakornutama.github.io/sovereign-os-tools/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%2305131a'/%3E%3Cpath d='M6 12.5l3.5 3.5L18 7.5' fill='none' stroke='%2366e3e6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebSite","name":"Sovereign OS Tools","url":"https://krisakornutama.github.io/sovereign-os-tools/","description":"Single-file browser utilities that work offline. No upload, no account, no telemetry."}
+</script>
+<style>
+  :root{
+    --bg:#05131a; --bg2:#031017; --panel:#0a202b; --panel2:#0d2733;
+    --ink:#e9f6fa; --muted:#9ab3be; --dim:#6b8794;
+    --cyan:#66e3e6; --amber:#ffb45c; --green:#7ee2a8; --line:rgba(102,227,230,.16);
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  body::before{
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background-image:linear-gradient(rgba(102,227,230,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(102,227,230,.045) 1px,transparent 1px);
+    background-size:64px 64px;
+    mask-image:radial-gradient(ellipse 80% 60% at 50% 0%,#000 30%,transparent 75%);
+    -webkit-mask-image:radial-gradient(ellipse 80% 60% at 50% 0%,#000 30%,transparent 75%);
+  }
+  .wrap{position:relative; z-index:1; max-width:960px; margin:0 auto; padding:0 22px}
+  a{color:var(--cyan); text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  header{padding:28px 0 0}
+  .brand{display:flex; align-items:center; gap:11px; font:600 13px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase; color:var(--muted)}
+  .brand .dot{width:9px;height:9px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan)}
+  .brand b{color:var(--ink); font-weight:600}
+  .brand .sep{color:var(--dim)}
+
+  .hero{padding:64px 0 8px}
+  h1{margin:0; font-size:clamp(30px,5.2vw,50px); line-height:1.1; letter-spacing:-.02em; font-weight:650}
+  h1 .hl{color:var(--cyan)}
+  .lede{margin:20px 0 0; max-width:640px; color:var(--muted); font-size:17.5px}
+  .badges{display:flex; flex-wrap:wrap; gap:8px; margin:26px 0 0}
+  .badge{
+    font:600 11px/1 var(--mono); letter-spacing:.09em; text-transform:uppercase;
+    color:var(--cyan); border:1px solid var(--line); background:rgba(102,227,230,.06);
+    padding:8px 11px; border-radius:999px;
+  }
+  .badge.amber{color:var(--amber); border-color:rgba(255,180,92,.28); background:rgba(255,180,92,.07)}
+
+  h2{margin:56px 0 18px; font:600 12px/1 var(--mono); letter-spacing:.18em; text-transform:uppercase; color:var(--dim)}
+
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:14px}
+  .card{
+    display:block; position:relative; padding:20px 20px 18px; border:1px solid var(--line);
+    border-radius:14px; background:linear-gradient(180deg,var(--panel),var(--bg2));
+    transition:border-color .18s, transform .18s, box-shadow .18s;
+  }
+  .card.live:hover{border-color:rgba(102,227,230,.5); transform:translateY(-2px); box-shadow:0 12px 34px -18px rgba(102,227,230,.55)}
+  .card.soon{opacity:.62}
+  .card .top{display:flex; align-items:center; justify-content:space-between; gap:10px}
+  .card h3{margin:0; font-size:17px; font-weight:620; letter-spacing:-.01em; color:var(--ink)}
+  .card p{margin:9px 0 0; color:var(--muted); font-size:14.5px; line-height:1.55}
+  .chip{font:700 10px/1 var(--mono); letter-spacing:.1em; padding:5px 8px; border-radius:5px; white-space:nowrap}
+  .chip.on{color:#06231a; background:var(--green)}
+  .chip.off{color:var(--dim); border:1px solid rgba(107,135,148,.35)}
+  .card .go{margin-top:14px; font:600 12px/1 var(--mono); letter-spacing:.06em; color:var(--cyan)}
+
+  .steps{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin-top:6px}
+  .step{padding:18px; border:1px solid var(--line); border-radius:12px; background:rgba(10,32,43,.55)}
+  .step .n{font:700 11px/1 var(--mono); color:var(--cyan); letter-spacing:.12em}
+  .step p{margin:9px 0 0; color:var(--muted); font-size:14.5px}
+
+  .note{
+    margin-top:44px; padding:18px 20px; border:1px solid rgba(255,180,92,.25);
+    border-left:3px solid var(--amber); border-radius:0 12px 12px 0; background:rgba(255,180,92,.055);
+    color:var(--muted); font-size:14.5px;
+  }
+  .note b{color:var(--ink)}
+
+  footer{margin:64px 0 0; padding:26px 0 44px; border-top:1px solid var(--line); color:var(--dim); font-size:13.5px; display:flex; flex-wrap:wrap; gap:14px; justify-content:space-between}
+  footer a{color:var(--muted)}
+  footer .links{display:flex; gap:18px; flex-wrap:wrap}
+  @media (max-width:520px){ .hero{padding-top:44px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand"><span class="dot"></span><b>Sovereign OS</b><span class="sep">/</span>tools</div>
+  </header>
+
+  <section class="hero">
+    <h1>Tools that keep working<br>when the <span class="hl">network doesn't</span>.</h1>
+    <p class="lede">
+      Every tool here runs entirely inside your browser. Nothing is uploaded, nothing needs an
+      account, and nothing phones home. Each one is a single HTML file you can save to disk —
+      it still works on a plane, in a basement, or on a machine that has never been online.
+    </p>
+    <div class="badges">
+      <span class="badge">No upload</span>
+      <span class="badge">No account</span>
+      <span class="badge">No telemetry</span>
+      <span class="badge amber">One file, works offline</span>
+    </div>
+  </section>
+
+  <h2>Available now</h2>
+  <div class="grid">
+    <a class="card live" href="/qr/">
+      <div class="top"><h3>QR Studio</h3><span class="chip on">LIVE</span></div>
+      <p>QR codes for links, Wi-Fi, contacts, email, SMS and PromptPay. Custom colours, logo, SVG or PNG export — generated locally.</p>
+      <div class="go">Open tool →</div>
+    </a>
+    <a class="card live" href="/exif/">
+      <div class="top"><h3>Metadata Scrubber</h3><span class="chip on">LIVE</span></div>
+      <p>See exactly what your photos reveal — GPS coordinates, camera body, timestamps — then strip it before you post.</p>
+      <div class="go">Open tool →</div>
+    </a>
+  </div>
+
+  <h2>In the works</h2>
+  <div class="grid">
+    <div class="card soon">
+      <div class="top"><h3>PDF Toolkit</h3><span class="chip off">SOON</span></div>
+      <p>Merge, split, rotate, reorder and delete pages. Built for documents you would never upload to a random website.</p>
+    </div>
+    <div class="card soon">
+      <div class="top"><h3>Image Squeezer</h3><span class="chip off">SOON</span></div>
+      <p>Compress a batch of photos to a hard size limit — the "must be under 200 KB" kind of limit.</p>
+    </div>
+    <div class="card soon">
+      <div class="top"><h3>Data Converter</h3><span class="chip off">SOON</span></div>
+      <p>CSV, JSON, YAML and SQL between each other, with type inference and no rows leaving your machine.</p>
+    </div>
+    <div class="card soon">
+      <div class="top"><h3>Thai Doc Helper</h3><span class="chip off">SOON</span></div>
+      <p>Thai national ID checksum, Buddhist-era dates and PromptPay payload inspection.</p>
+    </div>
+  </div>
+
+  <h2>How this works</h2>
+  <div class="steps">
+    <div class="step"><div class="n">01</div><p><b>Use it in the tab.</b> Everything is computed on your device. Open your browser's network tab and watch: there are no requests.</p></div>
+    <div class="step"><div class="n">02</div><p><b>Save the file.</b> Each tool has a download button that saves the exact page you are using as one .html file.</p></div>
+    <div class="step"><div class="n">03</div><p><b>Use it anywhere.</b> Double-click the file. Unplug the network. It still works, because there was never a server involved.</p></div>
+  </div>
+
+  <div class="note">
+    <b>Why this exists.</b> Most "free online tools" upload your file to a server you know nothing about,
+    then keep it. These don't. That's the whole product.
+  </div>
+
+  <footer>
+    <span>Sovereign OS Tools — MIT licensed. Built by Krisakorn Utama.</span>
+    <span class="links">
+      <a href="/support/">Support this work</a>
+      <a href="https://github.com/krisakornutama" rel="noopener">GitHub</a>
+    </span>
+  </footer>
+
+</div>
+</body>
+</html>
