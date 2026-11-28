@@ -43,7 +43,7 @@
   .drop{border:1.5px dashed rgba(102,227,230,.35); border-radius:16px; padding:38px 22px; text-align:center; background:rgba(10,32,43,.5); transition:.18s; cursor:pointer}
   .drop.over{border-color:var(--cyan); background:rgba(102,227,230,.08)}
   .drop strong{display:block; font-size:17px; margin-bottom:6px}
-  .drop span{color:var(--dim); font-size:14px}
+  .drop span{display:block; color:var(--dim); font-size:14px}
   .drop .pick{margin-top:14px; display:inline-block; font:600 13px/1 system-ui; color:var(--cyan); border:1px solid rgba(102,227,230,.4); border-radius:9px; padding:11px 16px}
 
   .bar{display:flex; align-items:center; justify-content:space-between; gap:12px; margin:22px 0 12px; flex-wrap:wrap}
@@ -117,8 +117,9 @@
 
   <div class="footnote">
     <b>What this does and does not do.</b> It rewrites the page tree: pages are copied between documents, rotations are applied,
-    and the result is a fresh PDF with its own cross-reference table. It does not re-compress images, edit text, add signatures
-    or fill forms — and it refuses encrypted files rather than producing something broken.
+    and the result is a fresh PDF with its own cross-reference table. If a file's cross-reference table is damaged, it
+    rebuilds the index by scanning the raw bytes instead of giving up. It does not re-compress images, edit text, add
+    signatures or fill forms — and it refuses encrypted files rather than producing something broken.
   </div>
 
   <footer>
@@ -572,6 +573,74 @@
     return entries;
   }
 
+  // Damaged files: rebuild the object table from the raw bytes, then recover the
+  // cross-reference stream and any object streams that the scan turned up.
+  async function rebuildFromScan(doc){
+    var bytes = doc.bytes;
+    doc.xref = scanForObjects(bytes);
+    doc.cache = new Map();
+    doc.objStm = new Map();
+    doc.trailer = doc.trailer || {};
+
+    var nums = Array.from(doc.xref.keys());
+
+    // 1) A cross-reference stream carries its own /Root and the real entry table.
+    for (var i = 0; i < nums.length; i++) {
+      var e = doc.xref.get(nums[i]);
+      var obj = parseIndirect(bytes, e.a + doc.base);
+      if (!obj || !obj.value || obj.value.t !== 'stream') continue;
+      var ty = nameOf(obj.value.dict.Type);
+      if (ty !== 'XRef') continue;
+      var sec = null;
+      try { sec = await parseXrefStream(bytes, e.a + doc.base); } catch (err) { sec = null; }
+      if (!sec) continue;
+      sec.entries.forEach(function(v, k){ doc.xref.set(k, v); });
+      Object.keys(sec.trailer).forEach(function(k){
+        if (k !== 'Type' && k !== 'W' && k !== 'Index' && k !== 'Filter' && k !== 'Length' &&
+            k !== 'DecodeParms' && k !== 'Prev' && doc.trailer[k] === undefined) doc.trailer[k] = sec.trailer[k];
+      });
+    }
+
+    // 2) Object streams: register their members as type-2 entries so the refs resolve.
+    nums = Array.from(doc.xref.keys());
+    for (var j = 0; j < nums.length; j++) {
+      var stmNum = nums[j];
+      var e2 = doc.xref.get(stmNum);
+      if (!e2 || e2.type !== 1) continue;
+      var o2 = parseIndirect(bytes, e2.a + doc.base);
+      if (!o2 || !o2.value || o2.value.t !== 'stream') continue;
+      if (nameOf(o2.value.dict.Type) !== 'ObjStm') continue;
+      var data;
+      try { data = await decodeStream(o2.value.dict, o2.value.data); } catch (err) { continue; }
+      var n = o2.value.dict.N || 0, first = o2.value.dict.First || 0;
+      var lx = new Lex(data, 0);
+      var pairs = [];
+      for (var k = 0; k < n; k++) {
+        lx.skip(); var on = lx.number(); lx.skip(); var off = lx.number();
+        pairs.push({ num: on, off: off });
+      }
+      doc.objStm.set(stmNum, { data: data, pairs: pairs, first: first });
+      for (var q = 0; q < pairs.length; q++) {
+        if (!doc.xref.has(pairs[q].num)) doc.xref.set(pairs[q].num, { type: 2, a: stmNum, b: q });
+      }
+    }
+
+    // 3) Last resort: read /Root and /Encrypt out of the trailer text near the end.
+    var tailStart = Math.max(0, bytes.length - 4096);
+    var tail = '';
+    for (var t = tailStart; t < bytes.length; t += 4096) {
+      tail += String.fromCharCode.apply(null, bytes.subarray(t, Math.min(t + 4096, bytes.length)));
+    }
+    if (!doc.trailer.Root) {
+      var rm = tail.match(/\/Root\s+(\d+)\s+(\d+)\s+R/);
+      if (rm) doc.trailer.Root = { t: 'ref', num: parseInt(rm[1], 10), gen: parseInt(rm[2], 10) };
+    }
+    if (!doc.trailer.Encrypt) {
+      var em = tail.match(/\/Encrypt\s+(\d+)\s+(\d+)\s+R/);
+      if (em) doc.trailer.Encrypt = { t: 'ref', num: parseInt(em[1], 10), gen: 0 };
+    }
+  }
+
   async function openPdf(bytes, name){
     var header = findHeader(bytes);
     var doc = {
@@ -607,13 +676,10 @@
     }
 
     if (!ok || !doc.trailer.Root) {
-      // Broken or missing cross-reference — rebuild by scanning.
-      doc.xref = scanForObjects(bytes);
-      var tail = String.fromCharCode.apply(null, bytes.subarray(Math.max(0, bytes.length - 2048)));
-      var rm = tail.match(/\/Root\s+(\d+)\s+(\d+)\s+R/);
-      if (rm) doc.trailer.Root = { t: 'ref', num: parseInt(rm[1], 10), gen: parseInt(rm[2], 10) };
-      var em = tail.match(/\/Encrypt\s+(\d+)\s+(\d+)\s+R/);
-      if (em) doc.trailer.Encrypt = { t: 'ref', num: parseInt(em[1], 10), gen: 0 };
+      // Broken or missing cross-reference — rebuild by scanning the file body.
+      // This also has to find the cross-reference stream and the object streams
+      // themselves, otherwise every compressed object looks missing.
+      await rebuildFromScan(doc);
     }
 
     if (doc.trailer.Encrypt) throw new Error('This PDF is encrypted. Remove the password first — this tool will not guess.');
@@ -1151,6 +1217,9 @@
     findStartXref: findStartXref,
     parseXrefTable: parseXrefTable,
     scanForObjects: scanForObjects,
+    rebuildFromScan: rebuildFromScan,
+    get: get,
+    decodeStream: decodeStream,
     docs: function(){ return docs; },
     pageSize: pageSize
   };

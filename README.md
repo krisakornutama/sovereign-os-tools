@@ -18,7 +18,7 @@ Live: https://krisakornutama.github.io/sovereign-os-tools/
 | **Thai Doc Helper** | Thai ID checksum, PromptPay payload inspector, Buddhist-era dates, baht in words. | [`thai/index.html`](thai/index.html) |
 | **PDF Toolkit** | Merge, split, reorder, rotate and delete PDF pages with a hand-written parser and writer. | [`pdf/index.html`](pdf/index.html) |
 
-All five run with no network access. Nothing is on a roadmap that needs a server.
+All six run with no network access. Nothing is on a roadmap that needs a server.
 
 ## Why
 
