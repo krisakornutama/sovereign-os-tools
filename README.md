@@ -17,8 +17,9 @@ Live: https://krisakornutama.github.io/sovereign-os-tools/
 | **Data Converter** | CSV, JSON, YAML, SQL INSERT and Markdown tables, with column type inference. | [`convert/index.html`](convert/index.html) |
 | **Thai Doc Helper** | Thai ID checksum, PromptPay payload inspector, Buddhist-era dates, baht in words. | [`thai/index.html`](thai/index.html) |
 | **PDF Toolkit** | Merge, split, reorder, rotate and delete PDF pages with a hand-written parser and writer. | [`pdf/index.html`](pdf/index.html) |
+| **Cold Chain Analyzer** | Reads a temperature log from any logger, then reports excursions, time in range, min/max/mean and mean kinetic temperature. | [`coldchain/index.html`](coldchain/index.html) |
 
-All six run with no network access. Nothing is on a roadmap that needs a server.
+All seven run with no network access. Nothing is on a roadmap that needs a server.
 
 ## Why
 

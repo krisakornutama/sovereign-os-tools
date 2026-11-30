@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cold Chain Log Analyzer — excursions, time-in-range and MKT from any temperature log</title>
+<meta name="description" content="Paste a temperature log from any data logger and get excursions, time-in-range, min/max/mean and mean kinetic temperature (MKT). Runs entirely in your browser — nothing is uploaded.">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Cold Chain Log Analyzer — temperature excursions and MKT, offline">
+<meta property="og:description" content="Drop in a CSV from any logger. Get excursions, time-in-range and mean kinetic temperature. No upload, no account.">
+<meta property="og:url" content="https://krisakornutama.github.io/sovereign-os-tools/coldchain/">
+<meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://krisakornutama.github.io/sovereign-os-tools/coldchain/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%2305131a'/%3E%3Cpath d='M12 4v10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7V4z' fill='none' stroke='%2366e3e6' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Cold Chain Log Analyzer","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Analyse a temperature log entirely in the browser: excursions, time-in-range, min/max/mean and mean kinetic temperature (MKT)."}
+</script>
+<style>
+  :root{
+    --bg:#05131a; --bg2:#031017; --panel:#0a202b; --panel2:#0d2733;
+    --ink:#e9f6fa; --muted:#9ab3be; --dim:#6b8794;
+    --cyan:#66e3e6; --amber:#ffb45c; --red:#ff7a7a; --green:#7ee2a8;
+    --line:rgba(102,227,230,.16); --line2:rgba(102,227,230,.28);
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  body::before{
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background-image:linear-gradient(rgba(102,227,230,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(102,227,230,.045) 1px,transparent 1px);
+    background-size:64px 64px;
+    mask-image:radial-gradient(ellipse 80% 60% at 50% 0%,#000 30%,transparent 75%);
+    -webkit-mask-image:radial-gradient(ellipse 80% 60% at 50% 0%,#000 30%,transparent 75%);
+  }
+  .wrap{position:relative; z-index:1; max-width:1020px; margin:0 auto; padding:0 22px}
+  a{color:var(--cyan); text-decoration:none}
+  a:hover{text-decoration:underline}
+  header{display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; padding:26px 0 0}
+  .brand{display:flex; align-items:center; gap:10px; font:600 12.5px/1 var(--mono); letter-spacing:.15em; text-transform:uppercase; color:var(--muted)}
+  .brand .dot{width:9px;height:9px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan)}
+  .brand b{color:var(--ink); font-weight:600}
+  .brand .sep{color:var(--dim)}
+  .top-actions{display:flex; gap:9px; flex-wrap:wrap}
+  .btn{
+    font:600 13px/1 system-ui; padding:11px 15px; border-radius:9px; cursor:pointer;
+    border:1px solid var(--line2); background:rgba(102,227,230,.06); color:var(--ink);
+    transition:background .15s,border-color .15s;
+  }
+  .btn:hover{background:rgba(102,227,230,.13); border-color:rgba(102,227,230,.45)}
+  .btn.primary{background:linear-gradient(180deg,#66e3e6,#2bb8c4); border-color:transparent; color:#04202a}
+  .btn.primary:hover{filter:brightness(1.06)}
+  .btn.sm{padding:8px 11px; font-size:12px}
+  .btn:disabled{opacity:.45; cursor:default}
+  h1{margin:40px 0 0; font-size:clamp(28px,4.6vw,42px); line-height:1.12; letter-spacing:-.02em; font-weight:650}
+  .sub{margin:14px 0 0; max-width:720px; color:var(--muted); font-size:17px}
+  .sub b{color:var(--ink)}
+
+  .panel{border:1px solid var(--line); border-radius:14px; background:linear-gradient(180deg,var(--panel),var(--bg2)); padding:18px 20px; margin-top:22px}
+  .panel h2{margin:0 0 4px; font:600 11px/1.6 var(--mono); letter-spacing:.16em; text-transform:uppercase; color:var(--dim)}
+  .hint{color:var(--dim); font-size:13px; margin:0 0 12px}
+
+  .controls{display:flex; flex-wrap:wrap; gap:14px 18px; align-items:flex-end; margin-bottom:14px}
+  .field{display:flex; flex-direction:column; gap:5px}
+  .field label{font:600 10.5px/1 var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--dim)}
+  .field input,.field select{
+    font:14px/1.2 var(--mono); color:var(--ink); background:var(--bg2);
+    border:1px solid var(--line2); border-radius:8px; padding:9px 10px; min-width:96px;
+  }
+  .field input:focus,.field select:focus{outline:2px solid rgba(102,227,230,.35); outline-offset:1px}
+  .field input[type=number]{width:104px}
+
+  .drop{
+    position:relative; border:1.5px dashed rgba(102,227,230,.28); border-radius:12px; background:rgba(3,16,23,.7);
+    transition:border-color .15s,background .15s;
+  }
+  .drop.over{border-color:var(--cyan); background:rgba(102,227,230,.07)}
+  .drop textarea{
+    display:block; width:100%; min-height:132px; resize:vertical; border:0; background:transparent;
+    color:var(--ink); font:12.5px/1.55 var(--mono); padding:14px 16px; outline:none;
+  }
+  .drop textarea::placeholder{color:#4c6570}
+  .drop .bar{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0 12px 12px; flex-wrap:wrap}
+  .drop .bar .l{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+  .filelink{position:relative; overflow:hidden; display:inline-block}
+  .filelink input{position:absolute; inset:0; opacity:0; cursor:pointer; font-size:100px}
+
+  .msg{font:12.5px/1.6 var(--mono); margin:10px 0 0; min-height:18px; color:var(--dim)}
+  .msg.err{color:var(--red)}
+  .msg.ok{color:var(--green)}
+
+  .kpis{display:grid; grid-template-columns:repeat(auto-fit,minmax(148px,1fr)); gap:10px; margin-top:20px}
+  .kpi{border:1px solid var(--line); border-radius:11px; background:rgba(10,32,43,.6); padding:13px 14px}
+  .kpi .k{font:600 10px/1.4 var(--mono); letter-spacing:.11em; text-transform:uppercase; color:var(--dim)}
+  .kpi .v{font:650 24px/1.15 var(--mono); margin-top:7px; color:var(--ink); letter-spacing:-.02em}
+  .kpi .v small{font-size:13px; font-weight:600; color:var(--muted)}
+  .kpi.bad .v{color:var(--red)}
+  .kpi.good .v{color:var(--green)}
+  .kpi.warn .v{color:var(--amber)}
+
+  .chartbox{margin-top:20px; border:1px solid var(--line); border-radius:12px; background:var(--bg2); padding:10px 8px 4px}
+  canvas{display:block; width:100%; height:270px}
+  .legend{display:flex; gap:16px; flex-wrap:wrap; padding:4px 10px 8px; font:11.5px/1 var(--mono); color:var(--dim)}
+  .legend i{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:6px; vertical-align:-1px}
+
+  table{width:100%; border-collapse:collapse; font:12.5px/1.5 var(--mono)}
+  .tablewrap{overflow:auto; border:1px solid var(--line); border-radius:11px; background:var(--bg2); margin-top:16px; max-height:340px}
+  th,td{text-align:left; padding:9px 12px; border-bottom:1px solid rgba(102,227,230,.09); white-space:nowrap}
+  th{position:sticky; top:0; z-index:1; background:#0a202b; color:var(--cyan); font-weight:600; font-size:11px; letter-spacing:.06em; text-transform:uppercase}
+  td{color:var(--muted)}
+  td.hi{color:var(--red)}
+  td.lo{color:var(--amber)}
+  tr:last-child td{border-bottom:0}
+
+  .empty{padding:34px 10px; text-align:center; color:var(--dim); font-size:14px}
+  .footnote{margin:30px 0 0; padding:16px 18px; border:1px solid rgba(255,180,92,.22); border-left:3px solid var(--amber); border-radius:0 10px 10px 0; background:rgba(255,180,92,.05); color:var(--muted); font-size:14px}
+  .footnote b{color:var(--ink)}
+  .footnote code{font:12px var(--mono); background:rgba(102,227,230,.09); border:1px solid var(--line); border-radius:5px; padding:1px 5px}
+  nav.toolnav{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;padding-top:18px;margin-top:28px;border-top:1px solid rgba(102,227,230,.10);font-size:12.5px;line-height:1.5}
+  nav.toolnav span{font:600 10.5px/1.6 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#6b8794}
+  footer{padding:22px 0 44px; border-top:1px solid var(--line); color:var(--dim); font-size:13px; display:flex; gap:16px; flex-wrap:wrap; justify-content:space-between; margin-top:26px}
+  .toast{position:fixed; left:50%; bottom:24px; transform:translate(-50%,20px); background:var(--cyan); color:#04202a; font:600 13px/1 system-ui; padding:12px 18px; border-radius:9px; opacity:0; pointer-events:none; transition:.25s; z-index:9}
+  .toast.show{opacity:1; transform:translate(-50%,0)}
+  @media (max-width:560px){
+    h1{font-size:27px}
+    .kpi .v{font-size:20px}
+    canvas{height:210px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand"><span class="dot"></span><a href="../" style="color:inherit"><b>Sovereign OS</b></a><span class="sep">/</span>cold chain analyzer</div>
+    <div class="top-actions">
+      <button class="btn ghost" id="dlHtml">Download tool (.html)</button>
+      <a class="btn ghost" href="../support/" style="text-decoration:none">Support</a>
+    </div>
+  </header>
+
+  <h1>Cold Chain Log Analyzer</h1>
+  <p class="sub">Drop in a temperature log from any logger. Get every <b>excursion</b>, the <b>time in range</b>, min / max / mean and the <b>mean kinetic temperature</b>. Parsing, maths and charting all happen in this tab — the file never leaves your machine.</p>
+
+  <div class="panel">
+    <h2>1 · Limits</h2>
+    <p class="hint">Set the safe range for this product. Everything outside it is counted as an excursion.</p>
+    <div class="controls">
+      <div class="field"><label for="unit">Unit</label>
+        <select id="unit"><option value="C">°C</option><option value="F">°F</option></select>
+      </div>
+      <div class="field"><label for="low">Low limit</label><input id="low" type="number" step="0.1" value="2"></div>
+      <div class="field"><label for="high">High limit</label><input id="high" type="number" step="0.1" value="8"></div>
+      <div class="field"><label for="dayFirst">Date order</label>
+        <select id="dayFirst"><option value="0">MM/DD (US)</option><option value="1">DD/MM</option></select>
+      </div>
+      <div class="field"><label for="interval">Interval if no timestamps</label>
+        <select id="interval">
+          <option value="1">1 min</option><option value="5">5 min</option><option value="10" selected>10 min</option>
+          <option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>2 · Log data</h2>
+    <p class="hint">CSV, TSV or semicolon-separated. A header row helps but is not required — the columns are detected either way.</p>
+    <div class="drop" id="drop">
+      <textarea id="raw" spellcheck="false" placeholder="timestamp,temperature_c&#10;2026-11-30 00:00:00,4.1&#10;2026-11-30 00:10:00,4.3&#10;2026-11-30 00:20:00,4.2&#10;...&#10;&#10;Paste here, drop a .csv/.tsv/.txt file, or press Sample."></textarea>
+      <div class="bar">
+        <div class="l">
+          <label class="btn sm filelink">Choose file<input type="file" id="file" accept=".csv,.tsv,.txt,text/csv,text/plain"></label>
+          <button class="btn sm" id="sampleBtn">Sample</button>
+          <button class="btn sm" id="clearBtn">Clear</button>
+        </div>
+        <div class="l">
+          <div class="field"><label for="timeCol">Time column</label><select id="timeCol"><option value="-1">auto</option></select></div>
+          <div class="field"><label for="tempCol">Temp column</label><select id="tempCol"><option value="-1">auto</option></select></div>
+        </div>
+      </div>
+    </div>
+    <div class="msg" id="msg">Waiting for data.</div>
+  </div>
+
+  <div class="panel">
+    <h2>3 · Result</h2>
+    <p class="hint" id="rangeHint">—</p>
+    <div class="kpis" id="kpis"></div>
+    <div class="chartbox">
+      <canvas id="chart" aria-label="Temperature over time with safe range highlighted"></canvas>
+      <div class="legend">
+        <span><i style="background:rgba(102,227,230,.16);border:1px solid rgba(102,227,230,.4)"></i>safe range</span>
+        <span><i style="background:#66e3e6"></i>temperature</span>
+        <span><i style="background:#ff7a7a"></i>outside range</span>
+      </div>
+    </div>
+
+    <div id="excWrap" style="display:none">
+      <h2 style="margin-top:24px">Excursions</h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>#</th><th>Type</th><th>Start</th><th>End</th><th>Duration</th><th>Peak</th><th>Samples</th></tr></thead>
+          <tbody id="excBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="empty" id="empty">No result yet.</div>
+
+    <div class="controls" style="margin:18px 0 0">
+      <button class="btn" id="exportBtn" disabled>Export summary CSV</button>
+      <button class="btn ghost" id="copyBtn" disabled>Copy summary</button>
+    </div>
+  </div>
+
+  <div class="footnote">
+    <b>How the numbers are worked out.</b>
+    Each reading is assumed to hold until the next one, so a 10-minute log contributes 10 minutes per sample.
+    If the gap between two readings is more than four times the median interval, the gap is capped — a logger
+    that was switched off for a week is not counted as a week of perfect storage.
+    <b>MKT</b> uses the standard Arrhenius form with ΔH = 83.144 kJ/mol and R = 0.0083144 kJ/(mol·K):
+    <code>MKT = (ΔH/R) / −ln( mean( exp( −ΔH / (R·T_K) ) ) )</code>, where T<sub>K</sub> is each reading in kelvin.
+    MKT is a stability metric, not a replacement for your own HACCP or GDP records.
+  </div>
+
+  <nav class="toolnav" data-toolnav aria-label="Other tools">
+    <span>More tools</span>
+    <a href="../qr/">QR Studio</a>
+    <a href="../exif/">Metadata Scrubber</a>
+    <a href="../squeeze/">Image Squeezer</a>
+    <a href="../convert/">Data Converter</a>
+    <a href="../thai/">Thai Doc Helper</a>
+    <a href="../pdf/">PDF Toolkit</a>
+  </nav>
+
+  <footer>
+    <span>MIT licensed · runs entirely offline</span>
+    <span><a href="../">All tools</a> · <a href="../support/">Support</a></span>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  var SELF = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  var $ = function(id){ return document.getElementById(id); };
+  var toastTimer = null;
+
+  var state = {
+    unit: 'C',
+    hasTime: false,
+    points: [],       // { t, c, i }
+    header: null,
+    rows: [],
+    delim: ',',
+    stats: null
+  };
+
+  function toast(msg){
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 1900);
+  }
+
+  function pad2(n){ return n < 10 ? '0' + n : '' + n; }
+
+  function toC(v){
+    if (!isFinite(v)) return NaN;
+    return state.unit === 'F' ? (v - 32) * 5 / 9 : v;
+  }
+  function fromC(c){
+    if (!isFinite(c)) return NaN;
+    return state.unit === 'F' ? c * 9 / 5 + 32 : c;
+  }
+  function tempStr(c, digits){
+    var v = fromC(c);
+    if (!isFinite(v)) return '—';
+    return v.toFixed(digits === undefined ? 1 : digits) + '°' + state.unit;
+  }
+
+  function fmtDur(sec){
+    if (!isFinite(sec) || sec <= 0) return '0m';
+    var m = Math.round(sec / 60);
+    if (m < 1) return '<1m';
+    if (m < 60) return m + 'm';
+    var h = Math.floor(m / 60), mm = m % 60;
+    if (h < 24) return h + 'h' + (mm ? ' ' + mm + 'm' : '');
+    var d = Math.floor(h / 24), hh = h % 24;
+    return d + 'd' + (hh ? ' ' + hh + 'h' : '');
+  }
+
+  function fmtStamp(ms){
+    if (!state.hasTime) return 'T+' + fmtDur(ms / 1000);
+    var d = new Date(ms);
+    return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  // ---------- parsing -----------------------------------------
+
+  function parseDelimited(text){
+    text = String(text).replace(/\r\n?/g, '\n').replace(/^\uFEFF/, '');
+
+    // Pick the delimiter that appears on the most lines, counting only
+    // characters outside quotes. Ties go to tab, then semicolon, then comma,
+    // so a European file like `time;4,1` is not split on the decimal comma.
+    var lines = text.split('\n').slice(0, 20);
+    var cands = ['\t', ';', ','];
+    var best = null;
+    cands.forEach(function(cand){
+      var hits = 0, counts = [];
+      for (var i = 0; i < lines.length; i++){
+        var n = 0, q = false, line = lines[i];
+        for (var j = 0; j < line.length; j++){
+          var ch = line[j];
+          if (ch === '"') q = !q;
+          else if (!q && ch === cand) n++;
+        }
+        if (n > 0){ hits++; counts.push(n); }
+      }
+      var med = counts.length ? median(counts) : 0;
+      var score = hits * 1000 + med;
+      if (!best || score > best.score) best = { d: cand, score: score, hits: hits };
+    });
+    var delim = best && best.hits ? best.d : ',';
+
+    var rows = [], row = [], cell = '', inQ = false;
+    for (var j = 0; j < text.length; j++){
+      var c = text[j];
+      if (inQ){
+        if (c === '"'){
+          if (text[j + 1] === '"'){ cell += '"'; j++; }
+          else inQ = false;
+        } else cell += c;
+      } else {
+        if (c === '"') inQ = true;
+        else if (c === delim){ row.push(cell); cell = ''; }
+        else if (c === '\n'){ row.push(cell); rows.push(row); row = []; cell = ''; }
+        else cell += c;
+      }
+    }
+    row.push(cell);
+    rows.push(row);
+
+    rows = rows.filter(function(r){
+      return r.some(function(x){ return String(x).trim() !== ''; });
+    });
+    return { rows: rows, delim: delim };
+  }
+
+  function parseNum(s, delim){
+    s = String(s).trim().replace(/\s+/g, '');
+    if (!s) return NaN;
+    if (delim === ';' && /^-?\d+,\d+$/.test(s)) s = s.replace(',', '.');
+    var m = s.match(/^[-+]?\d+(?:\.\d+)?/);
+    return m ? parseFloat(m[0]) : NaN;
+  }
+
+  function parseTime(v, dayFirst){
+    v = String(v).trim();
+    if (!v) return NaN;
+
+    if (/^\d{13}$/.test(v)) return parseInt(v, 10);
+    if (/^\d{10}$/.test(v)) return parseInt(v, 10) * 1000;
+
+    if (/[TZ]|[+-]\d{2}:?\d{2}$/.test(v)){
+      var iso = Date.parse(v);
+      if (!isNaN(iso)) return iso;
+    }
+
+    var m = v.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ ,T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    if (m){
+      return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)).getTime();
+    }
+
+    m = v.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:[ ,T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    if (m){
+      var a = +m[1], b = +m[2], d, mo;
+      if (dayFirst){ d = a; mo = b; if (b > 12 && a <= 12){ d = b; mo = a; } }
+      else { mo = a; d = b; if (a > 12 && b <= 12){ d = a; mo = b; } }
+      if (mo < 1 || mo > 12 || d < 1 || d > 31) return NaN;
+      return new Date(+m[3], mo - 1, d, +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)).getTime();
+    }
+
+    if (/[:]|[A-Za-z]{3}/.test(v)){
+      var t = Date.parse(v);
+      if (!isNaN(t)) return t;
+    }
+    return NaN;
+  }
+
+  function looksLikeHeader(row){
+    var hits = 0;
+    for (var i = 0; i < row.length; i++){
+      var c = String(row[i]).trim();
+      if (!c) continue;
+      if (/\p{L}/u.test(c) && isNaN(Number(c)) && isNaN(parseTime(c, false))) hits++;
+    }
+    return hits > 0;
+  }
+
+  function columnScore(rows, idx, fn){
+    var ok = 0, total = 0;
+    for (var i = 0; i < rows.length; i++){
+      var c = rows[i][idx];
+      if (c === undefined || String(c).trim() === '') continue;
+      total++;
+      if (fn(c)) ok++;
+      if (total >= 400) break;
+    }
+    return total ? ok / total : 0;
+  }
+
+  function pickColumns(header, rows){
+    var cols = 0;
+    for (var i = 0; i < Math.min(rows.length, 50); i++) cols = Math.max(cols, rows[i].length);
+
+    var timeIdx = -1, tempIdx = -1;
+    var dayFirst = $('dayFirst').value === '1';
+
+    if (header){
+      for (var j = 0; j < cols; j++){
+        var h = String(header[j] || '').toLowerCase();
+        if (timeIdx < 0 && /(time|date|stamp|recorded|datetime|^at$)/.test(h)) timeIdx = j;
+      }
+      for (var k = 0; k < cols; k++){
+        var h2 = String(header[k] || '').toLowerCase();
+        if (tempIdx < 0 && /(temp|celsius|fahrenheit|°c|°f|degc|degf)/.test(h2)) tempIdx = k;
+      }
+      if (tempIdx < 0){
+        for (var k2 = 0; k2 < cols; k2++){
+          var h3 = String(header[k2] || '').toLowerCase();
+          if (/(value|reading|measurement)/.test(h3) && k2 !== timeIdx){ tempIdx = k2; break; }
+        }
+      }
+    }
+
+    if (timeIdx < 0){
+      var bestT = 0;
+      for (var c1 = 0; c1 < cols; c1++){
+        var s1 = columnScore(rows, c1, function(v){ return !isNaN(parseTime(v, dayFirst)); });
+        if (s1 > bestT){ bestT = s1; timeIdx = c1; }
+      }
+      if (bestT < 0.6) timeIdx = -1;
+    }
+
+    if (tempIdx < 0){
+      var bestV = 0;
+      for (var c2 = 0; c2 < cols; c2++){
+        if (c2 === timeIdx) continue;
+        var s2 = columnScore(rows, c2, function(v){
+          var n = parseNum(v, state.delim);
+          return isFinite(n) && n > -90 && n < 150;
+        });
+        if (s2 > bestV){ bestV = s2; tempIdx = c2; }
+      }
+      if (bestV < 0.6) tempIdx = -1;
+    }
+
+    return { timeIdx: timeIdx, tempIdx: tempIdx, cols: cols };
+  }
+
+  // ---------- analysis ----------------------------------------
+
+  function median(arr){
+    if (!arr.length) return 0;
+    var a = arr.slice().sort(function(x, y){ return x - y; });
+    var mid = Math.floor(a.length / 2);
+    return a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
+  }
+
+  function analyze(){
+    var raw = $('raw').value;
+    var msg = $('msg');
+    if (!raw.trim()){
+      reset();
+      msg.className = 'msg';
+      msg.textContent = 'Waiting for data.';
+      return;
+    }
+
+    var parsed = parseDelimited(raw);
+    state.delim = parsed.delim;
+    var rows = parsed.rows;
+    if (!rows.length){ reset(); return; }
+
+    var header = null;
+    if (rows.length > 1 && looksLikeHeader(rows[0])){
+      header = rows[0];
+      rows = rows.slice(1);
+    }
+    state.header = header;
+    state.rows = rows;
+
+    var picks = pickColumns(header, rows);
+    var manualT = parseInt($('timeCol').value, 10);
+    var manualV = parseInt($('tempCol').value, 10);
+    if (manualT >= 0) picks.timeIdx = manualT;
+    if (manualV >= 0) picks.tempIdx = manualV;
+
+    if (picks.tempIdx < 0){
+      reset();
+      msg.className = 'msg err';
+      msg.textContent = 'Could not find a temperature column. Pick one manually above, or check that the file has numbers between -90 and 150.';
+      return;
+    }
+
+    var dayFirst = $('dayFirst').value === '1';
+    var intervalSec = parseInt($('interval').value, 10) * 60;
+    var pts = [];
+    var skipped = 0;
+
+    for (var i = 0; i < rows.length; i++){
+      var c = parseNum(rows[i][picks.tempIdx], parsed.delim);
+      if (!isFinite(c) || c < -90 || c > 150){ skipped++; continue; }
+      var t = picks.timeIdx >= 0 ? parseTime(rows[i][picks.timeIdx], dayFirst) : NaN;
+      pts.push({ c: c, t: t });
+    }
+
+    if (!pts.length){
+      reset();
+      msg.className = 'msg err';
+      msg.textContent = 'No usable readings found in that file.';
+      return;
+    }
+
+    var timed = picks.timeIdx >= 0 && pts.filter(function(p){ return isFinite(p.t); }).length >= pts.length * 0.8;
+    if (timed){
+      pts = pts.filter(function(p){ return isFinite(p.t); });
+      pts.sort(function(a, b){ return a.t - b.t; });
+    } else {
+      for (var q = 0; q < pts.length; q++) pts[q].t = q * intervalSec * 1000;
+    }
+    state.hasTime = timed;
+
+    var deltas = [];
+    for (var d = 1; d < pts.length; d++) deltas.push(pts[d].t - pts[d - 1].t);
+    var med = median(deltas.filter(function(x){ return x > 0; })) || intervalSec * 1000;
+    var cap = Math.max(med * 4, 60 * 1000);
+
+    var lowC = toC(parseFloat($('low').value));
+    var highC = toC(parseFloat($('high').value));
+    if (!isFinite(lowC) || !isFinite(highC) || lowC >= highC){
+      reset();
+      msg.className = 'msg err';
+      msg.textContent = 'Low limit must be below the high limit.';
+      return;
+    }
+
+    var minC = Infinity, maxC = -Infinity, sum = 0;
+    var inSec = 0, highSec = 0, lowSec = 0, totalSec = 0;
+    var excursions = [];
+    var current = null;
+
+    for (var p = 0; p < pts.length; p++){
+      var pt = pts[p];
+      minC = Math.min(minC, pt.c);
+      maxC = Math.max(maxC, pt.c);
+      sum += pt.c;
+
+      var dt = (p < pts.length - 1) ? Math.min(pts[p + 1].t - pt.t, cap) / 1000 : med / 1000;
+      if (dt > 0){
+        totalSec += dt;
+        if (pt.c > highC) highSec += dt;
+        else if (pt.c < lowC) lowSec += dt;
+        else inSec += dt;
+      }
+
+      var type = pt.c > highC ? 'HIGH' : (pt.c < lowC ? 'LOW' : null);
+      if (type){
+        if (current && current.type === type){
+          current.end = pt.t;
+          current.samples++;
+          current.peak = type === 'HIGH' ? Math.max(current.peak, pt.c) : Math.min(current.peak, pt.c);
+          current.duration += dt;
+        } else {
+          if (current) excursions.push(current);
+          current = { type: type, start: pt.t, end: pt.t, samples: 1, peak: pt.c, duration: dt };
+        }
+      } else if (current){
+        excursions.push(current);
+        current = null;
+      }
+    }
+    if (current) excursions.push(current);
+
+    var mktK = NaN;
+    var sumExp = 0, nExp = 0;
+    for (var m = 0; m < pts.length; m++){
+      var k = pts[m].c + 273.15;
+      if (k > 0){ sumExp += Math.exp(-83144 / (8.3144 * k)); nExp++; }
+    }
+    if (nExp) mktK = 83144 / 8.3144 / -Math.log(sumExp / nExp);
+
+    state.points = pts;
+    state.stats = {
+      n: pts.length,
+      skipped: skipped,
+      minC: minC, maxC: maxC, meanC: sum / pts.length,
+      mktC: isFinite(mktK) ? mktK - 273.15 : NaN,
+      lowC: lowC, highC: highC,
+      inSec: inSec, highSec: highSec, lowSec: lowSec, totalSec: totalSec,
+      excursions: excursions,
+      from: pts[0].t, to: pts[pts.length - 1].t,
+      medianSec: med / 1000
+    };
+
+    msg.className = 'msg ok';
+    var parts = [pts.length.toLocaleString() + (pts.length === 1 ? ' reading' : ' readings')];
+    if (skipped) parts.push(skipped + ' rows skipped');
+    if (timed) parts.push('timestamps detected');
+    else parts.push('no timestamps — assuming ' + (intervalSec / 60) + ' min between readings');
+    msg.textContent = parts.join(' · ') + '.';
+
+    render();
+  }
+
+  function reset(){
+    state.points = [];
+    state.stats = null;
+    $('kpis').innerHTML = '';
+    $('excWrap').style.display = 'none';
+    $('empty').style.display = '';
+    $('empty').textContent = 'No result yet.';
+    $('exportBtn').disabled = true;
+    $('copyBtn').disabled = true;
+    $('rangeHint').textContent = '—';
+    var c = $('chart');
+    var ctx = c.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, c.width, c.height);
+  }
+
+  // ---------- render ------------------------------------------
+
+  function kpi(k, v, cls){
+    return '<div class="kpi' + (cls ? ' ' + cls : '') + '"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+  }
+
+  function render(){
+    var s = state.stats;
+    if (!s) return;
+
+    var pctIn = s.totalSec > 0 ? (s.inSec / s.totalSec) * 100 : 0;
+    var pctHigh = s.totalSec > 0 ? (s.highSec / s.totalSec) * 100 : 0;
+    var pctLow = s.totalSec > 0 ? (s.lowSec / s.totalSec) * 100 : 0;
+    var bad = s.excursions.length > 0;
+
+    $('rangeHint').textContent =
+      'Safe range ' + tempStr(s.lowC) + ' to ' + tempStr(s.highC) + ' · covering ' + fmtDur(s.totalSec) +
+      (state.hasTime ? ' (' + fmtStamp(s.from) + ' → ' + fmtStamp(s.to) + ')' : '');
+
+    $('kpis').innerHTML =
+      kpi('Readings', s.n.toLocaleString()) +
+      kpi('In range', pctIn.toFixed(pctIn >= 99.95 ? 0 : 1) + '<small>%</small>', pctIn >= 99 ? 'good' : (pctIn < 95 ? 'bad' : 'warn')) +
+      kpi('Excursions', String(s.excursions.length), bad ? 'bad' : 'good') +
+      kpi('Min', tempStr(s.minC)) +
+      kpi('Max', tempStr(s.maxC)) +
+      kpi('Mean', tempStr(s.meanC)) +
+      kpi('MKT', tempStr(s.mktC)) +
+      kpi('Time above', fmtDur(s.highSec), s.highSec > 0 ? 'bad' : '') +
+      kpi('Time below', fmtDur(s.lowSec), s.lowSec > 0 ? 'warn' : '');
+
+    $('empty').style.display = 'none';
+    drawChart();
+
+    var body = $('excBody');
+    if (s.excursions.length){
+      $('excWrap').style.display = '';
+      body.innerHTML = s.excursions.map(function(e, i){
+        return '<tr>' +
+          '<td>' + (i + 1) + '</td>' +
+          '<td class="' + (e.type === 'HIGH' ? 'hi' : 'lo') + '">' + e.type + '</td>' +
+          '<td>' + fmtStamp(e.start) + '</td>' +
+          '<td>' + fmtStamp(e.end) + '</td>' +
+          '<td>' + fmtDur(e.duration) + '</td>' +
+          '<td class="' + (e.type === 'HIGH' ? 'hi' : 'lo') + '">' + tempStr(e.peak) + '</td>' +
+          '<td>' + e.samples + '</td>' +
+        '</tr>';
+      }).join('');
+    } else {
+      $('excWrap').style.display = 'none';
+      body.innerHTML = '';
+    }
+
+    $('exportBtn').disabled = false;
+    $('copyBtn').disabled = false;
+  }
+
+  function drawChart(){
+    var c = $('chart');
+    var pts = state.points;
+    var s = state.stats;
+    if (!c || !s || !pts.length) return;
+
+    var dpr = window.devicePixelRatio || 1;
+    var w = c.clientWidth || 640;
+    var h = c.clientHeight || 270;
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+    var ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    var pad = { l: 54, r: 12, t: 14, b: 26 };
+    var pw = w - pad.l - pad.r;
+    var ph = h - pad.t - pad.b;
+
+    var lo = Math.min(s.minC, s.lowC), hi = Math.max(s.maxC, s.highC);
+    var span = hi - lo || 1;
+    lo -= span * 0.08; hi += span * 0.08;
+    var t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+    var tspan = t1 - t0 || 1;
+
+    var X = function(t){ return pad.l + ((t - t0) / tspan) * pw; };
+    var Y = function(v){ return pad.t + (1 - (v - lo) / (hi - lo)) * ph; };
+
+    // grid
+    ctx.strokeStyle = 'rgba(102,227,230,.10)';
+    ctx.fillStyle = '#6b8794';
+    ctx.font = '11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+    ctx.lineWidth = 1;
+    for (var g = 0; g <= 4; g++){
+      var yv = lo + (hi - lo) * (g / 4);
+      var y = Y(yv);
+      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillText(fromC(yv).toFixed(1) + '°', pad.l - 8, y);
+    }
+
+    // safe band
+    var yTop = Y(Math.min(hi, s.highC)), yBot = Y(Math.max(lo, s.lowC));
+    ctx.fillStyle = 'rgba(102,227,230,.10)';
+    ctx.fillRect(pad.l, yTop, pw, yBot - yTop);
+    ctx.strokeStyle = 'rgba(102,227,230,.32)';
+    ctx.beginPath(); ctx.moveTo(pad.l, yTop); ctx.lineTo(w - pad.r, yTop); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pad.l, yBot); ctx.lineTo(w - pad.r, yBot); ctx.stroke();
+
+    // x labels
+    ctx.fillStyle = '#6b8794';
+    ctx.textBaseline = 'top';
+    for (var x = 0; x <= 4; x++){
+      var tt = t0 + tspan * (x / 4);
+      var xx = pad.l + pw * (x / 4);
+      ctx.textAlign = x === 0 ? 'left' : (x === 4 ? 'right' : 'center');
+      var label = state.hasTime
+        ? (function(ms){
+            var d = new Date(ms);
+            return tspan > 36 * 3600 * 1000
+              ? pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1)
+              : pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+          })(tt)
+        : fmtDur((tt - t0) / 1000);
+      ctx.fillText(label, xx, h - pad.b + 7);
+    }
+
+    // decimate for very long logs
+    var step = Math.max(1, Math.ceil(pts.length / Math.max(600, pw * 2)));
+    var draw = [];
+    for (var i = 0; i < pts.length; i += step) draw.push(pts[i]);
+    if (draw[draw.length - 1] !== pts[pts.length - 1]) draw.push(pts[pts.length - 1]);
+
+    // line
+    ctx.strokeStyle = '#66e3e6';
+    ctx.lineWidth = 1.6;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (var j = 0; j < draw.length; j++){
+      var px = X(draw[j].t), py = Y(draw[j].c);
+      if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // excursion dots
+    ctx.fillStyle = '#ff7a7a';
+    for (var k = 0; k < draw.length; k++){
+      if (draw[k].c > s.highC || draw[k].c < s.lowC){
+        ctx.beginPath();
+        ctx.arc(X(draw[k].t), Y(draw[k].c), 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // ---------- export ------------------------------------------
+
+  function summaryText(){
+    var s = state.stats;
+    if (!s) return '';
+    var pctIn = s.totalSec > 0 ? (s.inSec / s.totalSec) * 100 : 0;
+    var lines = [
+      'Cold Chain Log Analysis',
+      'Generated: ' + new Date().toISOString(),
+      '',
+      'Safe range: ' + tempStr(s.lowC) + ' to ' + tempStr(s.highC),
+      'Period: ' + (state.hasTime ? new Date(s.from).toISOString() + ' to ' + new Date(s.to).toISOString() : 'index based'),
+      'Covered: ' + fmtDur(s.totalSec),
+      'Readings: ' + s.n + (s.skipped ? ' (' + s.skipped + ' skipped)' : ''),
+      '',
+      'Min: ' + tempStr(s.minC),
+      'Max: ' + tempStr(s.maxC),
+      'Mean: ' + tempStr(s.meanC),
+      'MKT: ' + tempStr(s.mktC),
+      'In range: ' + pctIn.toFixed(2) + '%',
+      'Time above high limit: ' + fmtDur(s.highSec),
+      'Time below low limit: ' + fmtDur(s.lowSec),
+      'Excursions: ' + s.excursions.length
+    ];
+    if (s.excursions.length){
+      lines.push('', 'Excursion detail');
+      s.excursions.forEach(function(e, i){
+        lines.push([
+          i + 1, e.type, fmtStamp(e.start), fmtStamp(e.end), fmtDur(e.duration), tempStr(e.peak), e.samples + ' samples'
+        ].join(','));
+      });
+    }
+    return lines.join('\n');
+  }
+
+  function download(name, text, type){
+    var blob = new Blob([text], { type: type || 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+  }
+
+  // ---------- sample ------------------------------------------
+
+  function makeSample(){
+    var rows = ['timestamp,temperature_c'];
+    var start = new Date(2026, 10, 29, 0, 0, 0).getTime();
+    var stepMs = 10 * 60 * 1000;
+    for (var i = 0; i < 24 * 6; i++){
+      var t = start + i * stepMs;
+      var h = i / 6;
+      var v = 4.2 + Math.sin(h / 3.4) * 0.8 + Math.sin(h / 9) * 0.4;
+      if (h >= 14 && h < 15.2) v = 8.4 + (h - 14) * 1.9;
+      if (h >= 15.2 && h < 16) v = 6.4 - (h - 15.2) * 2.1;
+      var d = new Date(t);
+      rows.push(
+        d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' +
+        pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':00,' + v.toFixed(1)
+      );
+    }
+    return rows.join('\n');
+  }
+
+  // ---------- wiring ------------------------------------------
+
+  function fillColumnPickers(){
+    var parsed = parseDelimited($('raw').value);
+    if (!parsed.rows.length) return;
+    var header = looksLikeHeader(parsed.rows[0]) ? parsed.rows[0] : null;
+    var cols = 0;
+    for (var i = 0; i < Math.min(parsed.rows.length, 20); i++) cols = Math.max(cols, parsed.rows[i].length);
+    var opts = '<option value="-1">auto</option>';
+    for (var c = 0; c < cols; c++){
+      var label = header && String(header[c] || '').trim() ? String(header[c]).trim().slice(0, 22) : 'column ' + (c + 1);
+      opts += '<option value="' + c + '">' + label.replace(/</g, '&lt;') + '</option>';
+    }
+    $('timeCol').innerHTML = opts;
+    $('tempCol').innerHTML = opts;
+  }
+
+  function onUnitChange(){
+    var prev = state.unit;
+    state.unit = $('unit').value;
+    if (prev === state.unit) return;
+    // convert the limit inputs so the same physical range is kept
+    var lo = parseFloat($('low').value), hi = parseFloat($('high').value);
+    if (isFinite(lo)) $('low').value = (state.unit === 'F' ? lo * 9 / 5 + 32 : (lo - 32) * 5 / 9).toFixed(1);
+    if (isFinite(hi)) $('high').value = (state.unit === 'F' ? hi * 9 / 5 + 32 : (hi - 32) * 5 / 9).toFixed(1);
+    analyze();
+  }
+
+  function init(){
+    $('unit').addEventListener('change', onUnitChange);
+    ['low', 'high', 'dayFirst', 'interval'].forEach(function(id){
+      $(id).addEventListener('change', analyze);
+    });
+    $('timeCol').addEventListener('change', analyze);
+    $('tempCol').addEventListener('change', analyze);
+
+    var debounce = null;
+    $('raw').addEventListener('input', function(){
+      clearTimeout(debounce);
+      debounce = setTimeout(function(){ fillColumnPickers(); analyze(); }, 450);
+    });
+
+    $('file').addEventListener('change', function(e){
+      var f = e.target.files && e.target.files[0];
+      if (!f) return;
+      var r = new FileReader();
+      r.onload = function(){
+        $('raw').value = String(r.result || '');
+        fillColumnPickers();
+        analyze();
+        toast('Loaded ' + f.name);
+      };
+      r.readAsText(f);
+    });
+
+    $('sampleBtn').addEventListener('click', function(){
+      $('raw').value = makeSample();
+      fillColumnPickers();
+      analyze();
+      toast('Sample log loaded');
+    });
+
+    $('clearBtn').addEventListener('click', function(){
+      $('raw').value = '';
+      fillColumnPickers();
+      reset();
+      $('msg').className = 'msg';
+      $('msg').textContent = 'Waiting for data.';
+      $('raw').focus();
+    });
+
+    $('exportBtn').addEventListener('click', function(){
+      var txt = summaryText();
+      if (!txt) return;
+      download('cold-chain-summary.csv', txt.replace(/\n/g, '\r\n'), 'text/csv;charset=utf-8');
+      toast('Summary exported');
+    });
+
+    $('copyBtn').addEventListener('click', function(){
+      var txt = summaryText();
+      if (!txt) return;
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(txt).then(function(){ toast('Copied'); }, function(){ toast('Copy blocked by the browser'); });
+      } else {
+        toast('Clipboard not available');
+      }
+    });
+
+    $('dlHtml').addEventListener('click', function(){
+      download('sovereign-cold-chain-analyzer.html', SELF, 'text/html;charset=utf-8');
+      toast('Saved — works offline');
+    });
+
+    var drop = $('drop');
+    ['dragenter', 'dragover'].forEach(function(ev){
+      drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add('over'); });
+    });
+    ['dragleave', 'drop'].forEach(function(ev){
+      drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove('over'); });
+    });
+    drop.addEventListener('drop', function(e){
+      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!f) return;
+      var r = new FileReader();
+      r.onload = function(){
+        $('raw').value = String(r.result || '');
+        fillColumnPickers();
+        analyze();
+        toast('Loaded ' + f.name);
+      };
+      r.readAsText(f);
+    });
+
+    var rt = null;
+    window.addEventListener('resize', function(){
+      clearTimeout(rt);
+      rt = setTimeout(drawChart, 160);
+    });
+
+    fillColumnPickers();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
